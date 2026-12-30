@@ -42,14 +42,22 @@ Base: `mt6853-mainline/linux`, rama `pecm30-v7.3` (Linux 7.3 con `mt6853.dtsi`
 y `mt6853-pecm30.dts`; la receta de empaquetado esta en
 `mt6853-mainline/pecm30-linux-rootfs`, `docs/pecm30-first-boot.md` y `scripts/build-pecm30-boot.sh`).
 
-1. Kernel: `Image.gz` + `mt6853-cannong.dtb` (DTS propio sobre `mt6853.dtsi`;
-   ver `devices/xiaomi-cannong/kernel/README.md`).
+1. Kernel: `Image` (sin comprimir, como PECM30) + `mt6853-cannong.dtb` (DTS
+   propio sobre `mt6853.dtsi`; ver `devices/xiaomi-cannong/kernel/README.md`).
 2. Initramfs BusyBox con consola y USB gadget (ACM + ECM, shell en el puerto 23).
-3. `mkbootimg --header_version 2 --pagesize 2048 ...` con las direcciones
-   **leidas de la `boot` stock de cannong** con `unpack_bootimg` (no dar por
-   buenas las de PECM30 sin comprobar).
-4. `tools/construir-boot.sh` (borrador) hace los pasos 2-3 cuando le das
-   `KERNEL_OUT`, `DTB` e `INITRAMFS`.
+3. Direcciones de carga **ya verificadas en la `boot` stock de cannong** (header
+   leido el 2026-12-30 del `boot.img` oficial MIUI 14 `V14.0.4.0.SJEMIXM`,
+   sha256 `2139d8bd...`): header v2, pagesize 2048, base `0x40000000`,
+   kernel `0x40080000` (offset `0x00080000`), ramdisk `0x47c80000`, tags y dtb
+   `0x4bc80000`. Coinciden con PECM30. El `kernel_offset` del kernel mainline
+   sale del `text_offset` del header ARM64 `Image` (moderno: 0), como en PECM30.
+4. `tools/construir-boot.sh` (borrador, solo `bash -n`) hace el empaquetado cuando
+   le das `KERNEL_OUT`, `DTB` e `INITRAMFS`: inyecta `linux,initrd-start/end` en
+   `/chosen` del DTB, lo rellena con 128 KB (`dtc -p 0x20000`) y llama a
+   `mkbootimg`. La `cmdline` por defecto es la de PECM30 (`earlycon console=ttyS0,921600n1
+   console=tty0 rdinit=/init ignore_loglevel log_buf_len=8M clk_ignore_unused bootopt=64S3,32N2,64N2`);
+   los parametros de `ramoops` no se repiten en la cmdline: van en el nodo del DT
+   y en el `bootargs` que ya pone el LK.
 
 ## 3. Probar en el telefono (con permiso del usuario antes de cada flasheo)
 

@@ -2,6 +2,27 @@
 
 Estado: **plan**. No hay parches ni commit fijado todavia.
 
+## Datos de la `boot` stock de cannong (verificados el 2026-12-30)
+
+Leidos del header de `cannong-dump/miui/rom/.../images/boot.img` (ROM oficial
+MIUI 14 `V14.0.4.0.SJEMIXM`, sha256 `2139d8bd497f1a29efe39b83869c017709386b834604e5eead4e59f247a7e11e`):
+
+| Campo | Valor | Coincide con PECM30 |
+|---|---|---|
+| header_version / header_size | 2 / 1660 | si |
+| pagesize | 2048 | si |
+| base | `0x40000000` | si |
+| kernel_addr | `0x40080000` (offset `0x00080000`) | si |
+| ramdisk_addr | `0x47c80000` (offset `0x07c80000`) | si |
+| tags_addr | `0x4bc80000` (offset `0x0bc80000`) | si |
+| dtb_addr | `0x4bc80000` (offset `0x0bc80000`) | si |
+| second_size | 0 | si |
+| cmdline de la cabecera | `bootopt=64S3,32N2,64N2 buildvariant=user` | - |
+
+El kernel stock es un gzip de 42.504.192 bytes (payload 17.477.357 bytes), DTB de
+165.760 bytes. Las imagenes Magisk (`magisk_patched_boot.img`,
+`magisk_rootfix_boot.img`) conservan la misma cabecera.
+
 ## Base
 
 - Fuente: `mt6853-mainline/linux`, rama `pecm30-v7.3` (mainline con
