@@ -1,0 +1,19 @@
+# Volcados, capturas y artefactos locales: nunca al repo
+capturas/
+respaldos/
+artefactos/
+*.img
+*.zip
+*.tgz
+*.tar.gz
+*.ko
+*.dtb
+*.dtbo
+*.apk
+
+# Credenciales y ruido
+*.pem
+*.key
+*.rsa
+.DS_Store
+Thumbs.db
