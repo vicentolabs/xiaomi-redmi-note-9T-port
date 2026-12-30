@@ -50,5 +50,5 @@ Criterio de cada bloque: lo que se ve en el telefono y en los logs. Lo no probad
 
 - Antes de cada flasheo: vuelta atras lista (`boot` de Android en `respaldos/`) y aviso al usuario.
 - Nunca rebloquear el bootloader (anti-rollback 1).
-- No subir blobs del vendedor (el repo es privado, pero el PR a cheip-os es publico).
+- No subir blobs del vendedor (el repo es publico: nada de blobs, ROMs ni imagenes).
 - No tocar preloader, lk, tee ni otras particiones criticas: las pruebas van solo en `boot`.

@@ -1,6 +1,6 @@
 # Cheip OS en el Xiaomi Redmi Note 9T (cannong)
 
-Cuaderno de trabajo **privado** del port de Cheip OS al Xiaomi Redmi Note 9T
+Cuaderno de trabajo **publico** del port de Cheip OS al Xiaomi Redmi Note 9T
 (hermano del Redmi Note 9 5G: `cannon`; este es `cannong`), SoC MediaTek
 MT6853T. La carpeta `devices/xiaomi-cannong/` es lo que se envia como pull
 request a [cheipstudio-cmyk/cheip-os](https://github.com/cheipstudio-cmyk/cheip-os).

@@ -26,9 +26,9 @@ el telefono y te paso los resultados.
   - `cannong-dump/magisk/`: boot parcheado, Magisk 31.1 y piezas del rootfix.
   - `cannong-dump/scripts/`: 01 restaurar Android, 02 restaurar Magisk/root,
     03 capturar logs, 04 seguir logs, 99 verificar.
-- Repo privado (clon local: `Xiaomi-Redmi-Note-9T-Port/`, en WSL
+- Repo publico (clon local: `Xiaomi-Redmi-Note-9T-Port/`, en WSL
   `/mnt/d/Documentos/CheipOS/Xiaomi Redmi Note 9T/Xiaomi-Redmi-Note-9T-Port`):
-  https://github.com/vicentolabs/Xiaomi-Redmi-Note-9T-Port
+  https://github.com/vicentolabs/xiaomi-redmi-note-9T-port
   Lee `README.md`, `docs/INVESTIGACION.md`, `docs/HARDWARE-cannong.md`,
   `docs/PLAN.md` y `docs/BUCLE.md` antes de nada.
 - Fuentes externas clave (leelas, no inventes):

@@ -90,7 +90,7 @@ echo "initrd en /chosen: $RAMDISK_START .. $RAMDISK_END"
 fdtput -t x "$PACKAGED_DTB" /chosen linux,initrd-start 0x0 "$RAMDISK_START"
 fdtput -t x "$PACKAGED_DTB" /chosen linux,initrd-end 0x0 "$RAMDISK_END"
 if [ "$DTB_PAD" != "0" ]; then
-  dtc -I dtb -O dtb -p "$DTB_PAD" -o "$PACKAGED_DTB.padded" "$PACKAGED_DTB"
+  dtc -q -I dtb -O dtb -p "$DTB_PAD" -o "$PACKAGED_DTB.padded" "$PACKAGED_DTB"
   mv -f "$PACKAGED_DTB.padded" "$PACKAGED_DTB"
 fi
 

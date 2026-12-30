@@ -51,13 +51,21 @@ y `mt6853-pecm30.dts`; la receta de empaquetado esta en
    kernel `0x40080000` (offset `0x00080000`), ramdisk `0x47c80000`, tags y dtb
    `0x4bc80000`. Coinciden con PECM30. El `kernel_offset` del kernel mainline
    sale del `text_offset` del header ARM64 `Image` (moderno: 0), como en PECM30.
-4. `tools/construir-boot.sh` (borrador, solo `bash -n`) hace el empaquetado cuando
-   le das `KERNEL_OUT`, `DTB` e `INITRAMFS`: inyecta `linux,initrd-start/end` en
-   `/chosen` del DTB, lo rellena con 128 KB (`dtc -p 0x20000`) y llama a
-   `mkbootimg`. La `cmdline` por defecto es la de PECM30 (`earlycon console=ttyS0,921600n1
-   console=tty0 rdinit=/init ignore_loglevel log_buf_len=8M clk_ignore_unused bootopt=64S3,32N2,64N2`);
-   los parametros de `ramoops` no se repiten en la cmdline: van en el nodo del DT
-   y en el `bootargs` que ya pone el LK.
+4. `tools/construir-boot.sh` hace el empaquetado cuando le das `KERNEL_OUT`,
+   `DTB` e `INITRAMFS`: inyecta `linux,initrd-start/end` en `/chosen` del DTB, lo
+   rellena con 128 KB (`dtc -q -p 0x20000`) y llama a `mkbootimg`. La `cmdline`
+   por defecto es la de PECM30 (`earlycon console=ttyS0,921600n1 console=tty0
+   rdinit=/init ignore_loglevel log_buf_len=8M clk_ignore_unused bootopt=64S3,32N2,64N2`);
+   los parametros de `ramoops` no se repiten en la cmdline: van en el nodo del DT.
+   **Probado en el PC el 2026-12-30** con el `Image` (descomprimido), el DTB y un
+   initramfs de prueba: genera un `boot.img` de 42.805.248 bytes con header v2,
+   pagesize 2048, kernel `0x40080000`, ramdisk `0x47c80000`, tags/dtb
+   `0x4bc80000` e `initrd` en `/chosen` (`0x47c80000..0x47c80087`). Ojo: el DTB
+   de la `boot` stock lleva 64 bytes de cabecera MediaTek antes del FDT; el DTB
+   mainline compilado con `dtc` no los lleva. En WSL: `mkbootimg` y
+   `unpack_bootimg` de AOSP `android11-release` instalados en `/usr/local/bin`
+   (el paquete `mkbootimg` de apt esta roto: le falta el modulo `gki`), mas
+   `fdtput`/`dtc` (`device-tree-compiler`) y `aarch64-linux-gnu-gcc`.
 
 ## 3. Probar en el telefono (con permiso del usuario antes de cada flasheo)
 

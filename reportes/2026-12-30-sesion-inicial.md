@@ -67,7 +67,9 @@ y leer pstore antes de que se pise).
 
 ### 5. Git y merge
 
-- Repo privado: https://github.com/vicentolabs/Xiaomi-Redmi-Note-9T-Port
+- Repo: https://github.com/vicentolabs/xiaomi-redmi-note-9T-port (creado privado el
+  2026-12-30, renombrado a minusculas y pasado a publico ese mismo dia a peticion
+  del usuario).
 - Commit base en `main` (licencia GPL-3.0, README, HARDWARE, BUCLE, tools de lectura).
 - Rama `merge/fuentes-mainline` con investigacion, plan, prompts, esqueleto de
   dispositivo, herramientas de build y este reporte; PR mergeada con merge commit.

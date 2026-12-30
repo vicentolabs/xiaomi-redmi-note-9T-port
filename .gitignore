@@ -2,6 +2,8 @@
 capturas/
 respaldos/
 artefactos/
+.tmp/
+out/
 *.img
 *.zip
 *.tgz
