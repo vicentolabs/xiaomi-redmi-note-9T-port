@@ -1,7 +1,7 @@
 # Plantilla de documentacion (rellenada para cannong)
 
-Esta es la plantilla que se le da a Buffy (y que el capitan usa cuando toque
-documentar). El bloque de abajo es el prompt literal con los valores puestos.
+Plantilla de documentacion del port, con los valores de cannong ya puestos.
+El bloque de abajo es el prompt literal.
 
 ```text
 Documenta todo mi progreso con el port de Cheip OS al Xiaomi Redmi Note 9T (cannong)
@@ -26,18 +26,22 @@ Mantenedor: vicentolabs
    pasos que yo haya ejecutado, y marca los riesgos y el backup previo.
 5. Usa "-" y nunca el guion largo. Quita firmas tipo "Generated with ..." o
    "freebuff" IA generate... etc.
-6. Fotos reales dentro de devices/xiaomi-cannong/, bien orientadas. No toques los
+6. El repo es publico: no nombres agentes de IA ni herramientas internas, no
+   pegues prompts ni notas de coordinacion, y no crees ficheros de prompt para
+   agentes (nada de `PROMPT-*.md` de apoyo). Escribe solo hechos del port,
+   evidencia y pasos reproducibles.
+7. Fotos reales dentro de devices/xiaomi-cannong/, bien orientadas. No toques los
    originales.
-7. Kernel fijado a un commit exacto, con sha512 del tarball verificado en
+8. Kernel fijado a un commit exacto, con sha512 del tarball verificado en
    build.sh y anotado en kernel/README.md. El boot se llama boot.img.
-8. Verifica lo que aplique: tools/device_check.py, sha512sums del APKBUILD y
+9. Verifica lo que aplique: tools/device_check.py, sha512sums del APKBUILD y
    `bash -n build.sh`. Di qué no pudiste verificar.
-9. Haz commits nuevos sin reescribir los antiguos y pushea a mi fork. Crea o
+10. Haz commits nuevos sin reescribir los antiguos y pushea a mi fork. Crea o
    actualiza la PR con la plantilla oficial. Antes de marcar la casilla de
    licencia, pregúntame.
-10. No toques Waydroid/Android ni pidas ni uses tokens pegados en el chat. Usa
+11. No toques Waydroid/Android ni pidas ni uses tokens pegados en el chat. Usa
    `gh auth login` o `gh auth refresh` por web.
-11. Termina con un resumen: cambios, commit, estado de la PR y checks.
+12. Termina con un resumen: cambios, commit, estado de la PR y checks.
 ```
 
 Notas:
@@ -49,3 +53,5 @@ Notas:
   empiece a tocar `cheip-os`; hasta entonces se confirma con el capitan.
 - "tested" solo se pone cuando exista una version concreta de Cheip OS vista en
   el telefono. Hoy no hay ninguna: no se pone.
+- Regla 6 (repo publico): los prompts, nombres de agentes de IA y notas de
+  coordinacion se quedan fuera del repo; si algo de eso aparece, se borra.

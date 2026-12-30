@@ -31,9 +31,6 @@ Lo demas es preparacion y va dicho como tal.
 
 - `README.md`, `docs/HARDWARE-cannong.md`, `docs/BUCLE.md`, `docs/INVESTIGACION.md`,
   `docs/PLAN.md` (hitos H0 a H5).
-- `docs/PROMPT-BUFFY.md`: prompt de trabajo para Buffy (agente de apoyo).
-  Compila, analiza, depura y propone; **no flashea ni escribe en el telefono**.
-  Incluye la plantilla de documentacion al final.
 - `docs/PROMPT-DOCUMENTACION.md`: plantilla de documentacion rellenada para
   cannong (`xiaomi-cannong`, `vicentolabs`, `xiaomi-cannong-port`).
 - Esqueleto `devices/xiaomi-cannong/`: `README.md`, `device.json`, `kernel/README.md`.
@@ -71,14 +68,14 @@ y leer pstore antes de que se pise).
   2026-12-30, renombrado a minusculas y pasado a publico ese mismo dia a peticion
   del usuario).
 - Commit base en `main` (licencia GPL-3.0, README, HARDWARE, BUCLE, tools de lectura).
-- Rama `merge/fuentes-mainline` con investigacion, plan, prompts, esqueleto de
+- Rama `merge/fuentes-mainline` con investigacion, plan, plantilla de documentacion, esqueleto de
   dispositivo, herramientas de build y este reporte; PR mergeada con merge commit.
 
 ## Que falta (siguiente intento)
 
-1. Pasarle `docs/PROMPT-BUFFY.md` a Buffy: fijar commit de `mt6853-mainline/linux`
-   rama `pecm30-v7.3`, config de cannong, DTS `mt6853-cannong.dts`, initramfs y
-   `boot.img` reproducibles (sin flashear).
+1. Fijar commit de `mt6853-mainline/linux` rama `pecm30-v7.3`, config de
+   cannong, DTS `mt6853-cannong.dts`, initramfs y `boot.img` reproducibles
+   (sin flashear).
 2. Leer las direcciones de carga de la boot stock de cannong con `unpack_bootimg`
    y ajustar `tools/construir-boot.sh` si no coinciden con PECM30.
 3. Con el visto bueno del capitan: primer arranque mainline con

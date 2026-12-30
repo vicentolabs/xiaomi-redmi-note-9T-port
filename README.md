@@ -36,9 +36,9 @@ evidencia en [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 | Fase | Estado |
 |---|---|
 | Linea base Android: ROM oficial, Magisk/root, ADB, captura de logs, volcado stock | **hecho y probado** el 2026-12-30 |
-| Mainline en cannong | **no existe todavia**; punto de partida: `mt6853-mainline/linux` rama `pecm30-v7.3` |
-| DTS de cannong sobre `mt6853.dtsi` | pendiente |
-| Primer arranque mainline (consola/pstore) | pendiente |
+| Mainline en cannong | kernel, config, DTS, initramfs y `boot.img` compilados en host (2026-12-30); sin flashear |
+| DTS de cannong sobre `mt6853.dtsi` | compilado sin errores (`mt6853-cannong.dtb`); sin probar en telefono |
+| Primer arranque mainline (consola/pstore) | pendiente (lo prueba el capitan) |
 | Pantalla, tactil, GPU, USB, shell Cheip... | pendiente |
 
 ## Por donde seguir
@@ -49,8 +49,7 @@ evidencia en [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): ficha de hardware con evidencia.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): carpeta destinada al PR de cheip-os.
 - [reportes/](reportes/): acta de cada sesion de trabajo (empezar por [la sesion inicial](reportes/2026-12-30-sesion-inicial.md)).
-- [docs/PROMPT-BUFFY.md](docs/PROMPT-BUFFY.md): prompt de trabajo para Buffy (compila, depura y propone; no flashea).
-- [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): plantilla de documentacion rellenada para cannong.
+- [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): plantilla de documentacion rellenada para cannong (incluye las normas de lo que no debe salir en este repo publico).
 
 ## Herramientas
 
