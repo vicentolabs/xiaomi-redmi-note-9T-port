@@ -48,4 +48,14 @@ evidencia en [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 - [docs/BUCLE.md](docs/BUCLE.md): el bucle Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): ficha de hardware con evidencia.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): carpeta destinada al PR de cheip-os.
-- [reportes/](reportes/): acta de cada sesion de trabajo.
+- [reportes/](reportes/): acta de cada sesion de trabajo (empezar por [la sesion inicial](reportes/2026-12-30-sesion-inicial.md)).
+- [docs/PROMPT-BUFFY.md](docs/PROMPT-BUFFY.md): prompt de trabajo para Buffy (compila, depura y propone; no flashea).
+- [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): plantilla de documentacion rellenada para cannong.
+
+## Herramientas
+
+- Lectura (probadas en el telefono): `bash tools/estado.sh`, `bash tools/leer-pstore.sh`,
+  `bash tools/capturar-logs.sh`.
+- Borradores (sin ejecutar aun): `bash tools/construir-boot.sh <salida.img>` y
+  `bash tools/probar-boot.sh <imagen.img> --si` (este ultimo escribe en `boot`:
+  solo el capitan y con visto bueno).
