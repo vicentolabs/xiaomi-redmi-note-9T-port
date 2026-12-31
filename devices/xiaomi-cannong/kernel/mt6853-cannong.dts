@@ -63,6 +63,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&panel_bias_pos_pins>;
 		regulator-boot-on;
+		regulator-always-on;
 	};
 
 	panel_neg: regulator-panel-neg {
@@ -73,6 +74,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&panel_bias_neg_pins>;
 		regulator-boot-on;
+		regulator-always-on;
 	};
 
 	aliases {

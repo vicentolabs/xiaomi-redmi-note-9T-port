@@ -1,6 +1,6 @@
 # Kernel de xiaomi-cannong
 
-Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs y `simpledrm` ya crea `fb0`/`fbcon` (boot v9, 2026-12-31)**. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap` y falta confirmar la pantalla fisica.
+Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs, `simpledrm` crea `fb0`/`fbcon` y la polarizacion del panel aguanta (boot v10, 2026-12-31), pero la pantalla fisica sigue negra porque no hay driver del panel J22 ni del backlight FT8720M**. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap` y en v10 se confirma que el corte de polarizacion no era la unica causa.
 
 ## Base fijada
 
@@ -45,8 +45,8 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
 - `&cam1` se deja deshabilitado y sin `port`: el dtsi apunta a labels de
   sensores que solo existen en `mt6853-pecm30.dts`.
 - Compilado con `dtc`/kbuild sin errores ni warnings: `mt6853-cannong.dtb`
-  (42322 bytes, sha256
-  `af49b8db0e5f11e2fe87dbe3b39c4933a6d78f6f182513aebf8c54d294fdbfc3`).
+  (42346 bytes, sha256
+  `dc81090f6d505d3da1b2514b2c365f5aaff47d6df17b4acde3b6ebd1546f9af9`).
 - Estado v8 (2026-12-31): el kernel mainline arranca en el telefono
   (`7.3.0-g8011896ca913-dirty`, consola `pecm30 # ` en COM13) hasta la shell
   del initramfs. La DTS deja en `/reserved-memory` solo
@@ -73,12 +73,27 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   (el panel `j22_43_03_0c,vdo` no tiene driver mainline y `mediatek-drm` no
   enlaza). Para la pantalla fisica, v10 anade `regulator-always-on` a
   `panel_pos`/`panel_neg`.
+- Estado v10 (2026-12-31): unico cambio en la DTS, `regulator-always-on;` en
+  `panel_pos` (GPIO137, VSP) y `panel_neg` (GPIO138, VSN); 22
+  `regulator-always-on` en total; DTB 42346 bytes sha256
+  `dc81090f6d505d3da1b2514b2c365f5aaff47d6df17b4acde3b6ebd1546f9af9` y parche
+  0001 regenerado (859 lineas, sha256
+  `5fcd44e61c8808840394bd769903a8379d541a33bbddf90458eb6aee13e1116c`). En el
+  telefono `panel-bias-positive`/`panel-bias-negative` siguen `state=enabled` a
+  los 46 s y a los 4 min de uptime y no hay lineas `panel-bias` en `dmesg`;
+  `simpledrm`, `fb0` y `fbcon` igual que en v9. La pantalla fisica sigue negra
+  del todo y `/sys/class/backlight` esta vacio: `mediatek-drm` solo anuncia
+  component matches (incluido `/soc/dsi@14013000`) y no enlaza el panel
+  `j22_43_03_0c,vdo`; hace falta el driver del panel J22 y el backlight
+  FT8720M.
 
 ## Serie de parches (se numeran cuando existen: `0001-...patch`)
 
 1. `0001-arm64-dts-mediatek-add-xiaomi-cannong.patch` - DTS de placa (hecho y
-   regenerado en v8, 857 lineas; compilado y probado hasta la shell del
-   initramfs; DTS sin cambios en v9).
+   regenerado en v10, 859 lineas, sha256
+   `5fcd44e61c8808840394bd769903a8379d541a33bbddf90458eb6aee13e1116c`;
+   compilado y probado hasta la shell del initramfs; DTS sin cambios en v9 y
+   `regulator-always-on` en v10).
 2. `0002-drm-simpledrm-map-System-RAM-framebuffer-via-memremap.patch` - mapea
    el framebuffer de LK con `devm_memremap(..., MEMREMAP_WB)` cuando cae en
    `System RAM` (`map non-reusable`, sin `no-map`) en vez de `devm_ioremap_wc`
@@ -88,8 +103,9 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
    warning de `ioremap` y el probe -12 vuelven).
 3. Panel J22: driver y secuencias on/off, backlight (pendiente; confirmar
    FT8720M en el kernel GPL de Xiaomi; LK usa `dsi_vdo_j22_43_03_0c_lcm_drv`
-   y el backlight de `ft8720`). v10 propone antes `regulator-always-on` en
-   `panel_pos`/`panel_neg` para confirmar la pantalla fisica con fbcon.
+   y el backlight de `ft8720`). v10 ya probo `regulator-always-on` en
+   `panel_pos`/`panel_neg`: la polarizacion aguanta pero la pantalla sigue
+   negra; siguiente cambio, driver del panel J22 y backlight FT8720M.
 4. Tactil FTS en SPI4: probar `edt-ft5x06` con `focaltech,ft8719` (pendiente en
    telefono).
 5. Wi-Fi MT6631 / BT connac1x, audio MT6359, Panfrost, sensores (ver

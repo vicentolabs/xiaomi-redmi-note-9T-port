@@ -5,8 +5,10 @@
 Я портирую Cheip OS на свой Xiaomi Redmi Note 9T (`cannong`, MediaTek MT6853T).
 Это мой открытый рабочий журнал: что я пробую, как отвечает телефон и чего
 ещё не хватает. Основное ядро (mainline) уже загружается на телефоне до shell
-initramfs, а `simpledrm` уже создаёт `fb0`/fbcon (boot v9, 2026-12-31); физический
-экран ещё нужно подтвердить, Wi-Fi, USB-сеть и сам Cheip OS пока отсутствуют.
+initramfs; `simpledrm` создаёт `fb0`/fbcon, а регуляторы смещения панели остаются
+включёнными (boot v10, 2026-12-31), но физический экран по-прежнему чёрный, потому
+что в mainline нет драйвера панели J22 и её подсветки FT8720M; Wi-Fi, USB-сеть и
+сам Cheip OS пока отсутствуют.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - Мой форк: https://github.com/vicentolabs/cheip-os
@@ -41,10 +43,10 @@ initramfs, а `simpledrm` уже создаёт `fb0`/fbcon (boot v9, 2026-12-31
 |---|---|
 | Базовая линия Android: стоковая ROM, Magisk/root, ADB, сбор логов, стоковый дамп | **сделано и проверено** 2026-12-30 |
 | Сборка mainline | ядро `7.3.0` (`mt6853-mainline/linux`, коммит `43bc14ae`), конфиг, DTS, initramfs и образы `boot` собраны на хосте |
-| Тесты раздела `boot` | 9 образов проверено на телефоне (v1-v9); после каждой неудачной попытки я восстанавливал резервную копию стокового `boot` |
+| Тесты раздела `boot` | 10 образов проверено на телефоне (v1-v10); после каждой неудачной попытки я восстанавливал резервную копию стокового `boot` |
 | v7 (последняя попытка, остановленная в LK) | AVB, overlay dtbo, проверки `/scp` и памяти проходят, `mblock_sanity_check:PASS`; LK застревает в `reserved_memory_conflict_check` |
 | Запуск mainline (v8) | **ядро mainline загружается** `7.3.0-g8011896ca913-dirty` до shell `pecm30 # ` initramfs; консоль через USB serial gadget (CDC ACM, COM13), `ramoops`/pstore зарегистрирован через bootargs |
-| Дисплей (v9) | `simpledrm` привязывается к framebuffer, который резервирует LK (`0x7be80000/0x1d80000`, `map non-reusable`), и создаёт `fb0`/`fbcon` 135x146 и `/dev/dri/card0`; без `ioremap` по RAM; физический экран ещё не подтверждён (на 31,7 с ядро отключает регуляторы `panel-bias-*`, потому что нет драйвера панели J22) |
+| Дисплей (v10) | `simpledrm` привязывается к framebuffer, который резервирует LK (`0x7be80000/0x1d80000`, `map non-reusable`), и создаёт `fb0`/`fbcon` 135x146 и `/dev/dri/card0`; `regulator-always-on` удерживает `panel-bias-positive`/`panel-bias-negative` в `state=enabled` (проверено на 46 с и на 4 мин uptime), но физический экран полностью чёрный, а `/sys/class/backlight` пуст: в mainline нет драйвера панели `j22_43_03_0c,vdo` (`mediatek-drm` не привязывает `dsi@14013000`) и нет драйвера подсветки |
 | rootfs, дисплей, сенсор, GPU, Wi-Fi, USB-сеть, shell Cheip... | ожидается |
 
 Журнал, по одной строке на попытку, - [experimentos.md](experimentos.md). Коротко:
@@ -57,6 +59,7 @@ initramfs, а `simpledrm` уже создаёт `fb0`/fbcon (boot v9, 2026-12-31
 - v7: добавлены отключённый stub `scp` и узел `zone-movable-cma-memory`; эти проверки проходят, `mblock_sanity_check:PASS`, после чего LK бесконечно застревает на `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`.
 - v8: из DTS убраны все узлы `/reserved-memory`, которые внедряет сам LK (он добавляет их как `mblock-<n>-<name>` после своей проверки), а `ramoops.*` передаётся через bootargs. Телефон определяется как USB CDC ACM + ECM gadget, shell initramfs отвечает на COM13, в логе ядра видны 32 узла `mblock-*` от LK, зарегистрированный `ramoops`/pstore и работающий UFS. Для Wi-Fi всё ещё нет прошивки (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`).
 - v9: одно изменение в `drivers/gpu/drm/sysfb/simpledrm.c`: если framebuffer попадает в `System RAM` (LK резервирует его `map non-reusable`, без `no-map`, поэтому он в линейном отображении), используется `devm_memremap(..., MEMREMAP_WB)` + `iosys_map_set_vaddr` вместо `devm_ioremap_wc`, который arm64 не разрешает для RAM. `simpledrm` привязывается, `fb0`/`fbcon` (1080x2340, 135x146) и `/dev/dri/card0` существуют; физический экран ещё предстоит подтвердить, потому что на 31,7 с ядро отключает `panel-bias-positive`/`panel-bias-negative` (регуляторы без потребителя, так как нет драйвера панели J22).
+- v10: одно изменение в DTS: `regulator-always-on` для `panel_pos` (GPIO137, VSP) и `panel_neg` (GPIO138, VSN). Оба регулятора смещения остаются в `state=enabled` после 31,7 с (момента, когда v9 их отключал) и как минимум до 4 минут uptime; `simpledrm`, `fb0` и `fbcon` работают как в v9, без ошибок. Физический экран по-прежнему полностью чёрный, а `/sys/class/backlight` пуст: отключение смещения было не единственной причиной, потому что в mainline нет ни драйвера панели J22 (`j22_43_03_0c,vdo`; `mediatek-drm` только печатает component match и так и не привязывает `dsi@14013000`), ни драйвера подсветки FT8720M.
 
 Образы `boot` здесь не распространяются. Снимки, образы и резервные копии
 хранятся локально и игнорируются git.
@@ -68,7 +71,7 @@ initramfs, а `simpledrm` уже создаёт `fb0`/fbcon (boot v9, 2026-12-31
 - [docs/BUCLE.md](docs/BUCLE.md): цикл Android+Magisk -> сборка -> fastboot -> логи.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): карточка железа с доказательствами.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): матрица драйверов (стоковый 4.14 против mt6853-mainline).
-- [experimentos.md](experimentos.md): попытки v1-v9, причина отказа и доказательства каждой.
+- [experimentos.md](experimentos.md): попытки v1-v10, причина отказа и доказательства каждой.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): папка для pull request в cheip-os.
 - [reportes/](reportes/): записи о работе (начните с [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): шаблон документации cannong, включая то, чего не должно быть в этом открытом репозитории.
@@ -85,7 +88,7 @@ initramfs, а `simpledrm` уже создаёт `fb0`/fbcon (boot v9, 2026-12-31
 ## Инструменты
 
 - Только чтение, проверено на телефоне: `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: собирает образ boot на хосте (таблица DT, stub-узлы dtbo, AVB footer из стокового `boot.img`). Использовался для v1-v9.
+- `bash tools/construir-boot.sh <salida.img>`: собирает образ boot на хосте (таблица DT, stub-узлы dtbo, AVB footer из стокового `boot.img`). Использовался для v1-v10.
 - `bash tools/probar-boot.sh <imagen.img> --si`: черновик, не запускался (пишет в `boot`: только капитан и с одобрения).
 - `bash devices/xiaomi-cannong/build.sh`: воспроизводит закреплённое ядро, initramfs и `boot-mainline.img` на хосте.
 

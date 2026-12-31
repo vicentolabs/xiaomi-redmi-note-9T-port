@@ -5,9 +5,10 @@
 I am porting Cheip OS to my Xiaomi Redmi Note 9T (`cannong`, MediaTek MT6853T).
 This is my public work notebook: what I try, what the phone answers and what
 is still missing. The mainline kernel already boots on the phone up to the
-initramfs shell and `simpledrm` now creates `fb0`/fbcon (boot v9, 2026-12-31);
-the physical screen still needs confirmation, and Wi-Fi, USB network and Cheip
-OS itself are still pending.
+initramfs shell; `simpledrm` creates `fb0`/fbcon and the panel bias stays
+enabled (boot v10, 2026-12-31), but the physical screen is still black because
+mainline has no driver for the J22 panel or its FT8720M backlight. Wi-Fi, USB
+network and Cheip OS itself are still pending.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - My fork: https://github.com/vicentolabs/cheip-os
@@ -42,10 +43,10 @@ evidence is in [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 |---|---|
 | Android baseline: stock ROM, Magisk/root, ADB, log capture, stock dump | **done and tested** on 2026-12-30 |
 | Mainline build | kernel `7.3.0` (`mt6853-mainline/linux` commit `43bc14ae`), config, DTS, initramfs and `boot` images built on host |
-| Tests in the `boot` partition | 9 images tried in the phone (v1 to v9); after each failed attempt I restored the stock `boot` backup |
+| Tests in the `boot` partition | 10 images tried in the phone (v1 to v10); after each failed attempt I restored the stock `boot` backup |
 | v7 (last attempt stopped in LK) | AVB, dtbo overlay, `/scp` and memory checks pass, `mblock_sanity_check:PASS`; LK loops in `reserved_memory_conflict_check` |
 | Mainline boot (v8) | **boots the mainline kernel** `7.3.0-g8011896ca913-dirty` up to the `pecm30 # ` shell of the initramfs; console over the USB serial gadget (CDC ACM, COM13), `ramoops`/pstore registered through bootargs |
-| Display (v9) | `simpledrm` binds to the framebuffer LK reserves (`0x7be80000/0x1d80000`, `map non-reusable`) and creates `fb0`/`fbcon` 135x146 and `/dev/dri/card0`; no `ioremap` on RAM; physical screen not confirmed yet (at 31.7 s the kernel disables the `panel-bias-*` regulators because there is no J22 panel driver) |
+| Display (v10) | `simpledrm` binds to the framebuffer LK reserves (`0x7be80000/0x1d80000`, `map non-reusable`) and creates `fb0`/`fbcon` 135x146 and `/dev/dri/card0`; `regulator-always-on` keeps `panel-bias-positive`/`panel-bias-negative` in `state=enabled` (checked at 46 s and 4 min uptime), but the physical screen is totally black and `/sys/class/backlight` is empty: mainline has no driver for the `j22_43_03_0c,vdo` panel (`mediatek-drm` does not bind `dsi@14013000`) and no backlight driver |
 | Rootfs, display, touch, GPU, Wi-Fi, USB network, Cheip shell... | pending |
 
 The log with one row per attempt is [experimentos.md](experimentos.md). In short:
@@ -58,6 +59,7 @@ The log with one row per attempt is [experimentos.md](experimentos.md). In short
 - v7: disabled `scp` stub and `zone-movable-cma-memory` node added; those checks pass, `mblock_sanity_check:PASS`, and LK loops forever at `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`.
 - v8: removed from the DTS every `/reserved-memory` node that LK injects (LK adds them itself as `mblock-<n>-<name>` after its check) and passes `ramoops.*` through bootargs. The phone enumerates a USB CDC ACM + ECM gadget, the initramfs shell answers on COM13 and the kernel log shows the 32 `mblock-*` nodes from LK, `ramoops`/pstore registered and UFS working. Wi-Fi still misses its firmware (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`).
 - v9: one change in `drivers/gpu/drm/sysfb/simpledrm.c`: when the framebuffer is inside `System RAM` (LK reserves it `map non-reusable`, without `no-map`, so it is in the linear map), use `devm_memremap(..., MEMREMAP_WB)` + `iosys_map_set_vaddr` instead of `devm_ioremap_wc`, which arm64 refuses on RAM. `simpledrm` binds, `fb0`/`fbcon` (1080x2340, 135x146) and `/dev/dri/card0` exist; the physical screen is pending confirmation because at 31.7 s the kernel disables `panel-bias-positive`/`panel-bias-negative` (regulators without a consumer since there is no J22 panel driver).
+- v10: one change in the DTS: `regulator-always-on` on `panel_pos` (GPIO137, VSP) and `panel_neg` (GPIO138, VSN). Both bias rails stay `state=enabled` past 31.7 s (the point where v9 disabled them) and for at least 4 minutes of uptime; `simpledrm`, `fb0` and `fbcon` work as in v9 with no errors. The physical screen is still totally black and `/sys/class/backlight` is empty: the bias cut was not the only cause, because mainline has no driver for the J22 panel (`j22_43_03_0c,vdo`; `mediatek-drm` only logs component matches and never binds `dsi@14013000`) and no driver for the FT8720M backlight.
 
 No `boot` image is distributed here. The captures, images and backups are
 local and ignored by git.
@@ -69,7 +71,7 @@ local and ignored by git.
 - [docs/BUCLE.md](docs/BUCLE.md): the loop Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): hardware sheet with evidence.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): driver matrix (stock 4.14 vs mt6853-mainline).
-- [experimentos.md](experimentos.md): attempts v1 to v9, root cause and evidence of each one.
+- [experimentos.md](experimentos.md): attempts v1 to v10, root cause and evidence of each one.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): folder for the cheip-os pull request.
 - [reportes/](reportes/): session notes (start with [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): documentation template for cannong, including what must not appear in this public repo.
@@ -86,7 +88,7 @@ of that commit has sha512
 ## Tools
 
 - Read-only, tested on the phone: `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <output.img>`: builds the boot image on host (DT table, dtbo stubs, AVB footer from a stock `boot.img`). Used for v1 to v9.
+- `bash tools/construir-boot.sh <output.img>`: builds the boot image on host (DT table, dtbo stubs, AVB footer from a stock `boot.img`). Used for v1 to v10.
 - `bash tools/probar-boot.sh <image.img> --si`: draft, not executed (writes to `boot`: only the captain and with approval).
 - `bash devices/xiaomi-cannong/build.sh`: reproduces the pinned kernel, initramfs and `boot-mainline.img` on host.
 

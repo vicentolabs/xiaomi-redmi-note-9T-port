@@ -4,9 +4,10 @@
 
 أعمل على نقل Cheip OS إلى هاتفي Xiaomi Redmi Note 9T (`cannong`، MediaTek MT6853T).
 هذا هو دفتر عملي العام: ما أجرّبه، وما يجيب عليه الهاتف، وما لا يزال ناقصًا.
-نواة mainline أقلعت بالفعل على الهاتف حتى shell الخاص بـ initramfs، و`simpledrm`
-ينشئ الآن `fb0`/fbcon (boot v9، 2026-12-31)؛ الشاشة الفعلية ما زالت بحاجة إلى تأكيد،
-وWi-Fi وشبكة USB وCheip OS نفسه ما زالت قيد الانتظار.
+نواة mainline أقلعت بالفعل على الهاتف حتى shell الخاص بـ initramfs؛ و`simpledrm`
+ينشئ `fb0`/fbcon ويبقى انحياز اللوحة مفعّلًا (boot v10، 2026-12-31)، لكن الشاشة
+الفعلية ما زالت سوداء لأن mainline لا يملك مشغّل لوحة J22 ولا مشغّل الإضاءة الخلفية
+FT8720M؛ وWi-Fi وشبكة USB وCheip OS نفسه ما زالت قيد الانتظار.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - نسختي (fork): https://github.com/vicentolabs/cheip-os
@@ -41,10 +42,10 @@
 |---|---|
 | خط الأساس: ROM الرسمية، Magisk/root، ADB، التقاط السجلات، نسخة النظام الأصلي | **تم واختُبر** في 2026-12-30 |
 | بناء mainline | النواة `7.3.0` (`mt6853-mainline/linux` الإيداع `43bc14ae`)، الإعدادات، DTS، initramfs وصور `boot` مبنية على الحاسوب |
-| اختبارات قسم `boot` | جُرّبت 9 صور على الهاتف (v1 إلى v9)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
+| اختبارات قسم `boot` | جُرّبت 10 صور على الهاتف (v1 إلى v10)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
 | v7 (آخر محاولة توقفت في LK) | AVB وoverlay الخاص بـ dtbo وفحوص `/scp` والذاكرة تمر، و`mblock_sanity_check:PASS`؛ LK يعلق في `reserved_memory_conflict_check` |
 | إقلاع mainline (v8) | **نواة mainline تُقلع** `7.3.0-g8011896ca913-dirty` حتى shell `pecm30 # ` في initramfs؛ وحدة التحكم عبر USB serial gadget (CDC ACM، COM13)، و`ramoops`/pstore مُسجَّل عبر bootargs |
-| الشاشة (v9) | `simpledrm` يرتبط بـ framebuffer الذي يحجزه LK (`0x7be80000/0x1d80000`، `map non-reusable`) وينشئ `fb0`/`fbcon` 135x146 و`/dev/dri/card0`؛ بدون `ioremap` على RAM؛ الشاشة الفعلية لم تُؤكَّد بعد (عند 31.7 ثانية تعطّل النواة منظّمي `panel-bias-*` لعدم وجود مشغّل لوحة J22) |
+| الشاشة (v10) | `simpledrm` يرتبط بـ framebuffer الذي يحجزه LK (`0x7be80000/0x1d80000`، `map non-reusable`) وينشئ `fb0`/`fbcon` 135x146 و`/dev/dri/card0`؛ يُبقي `regulator-always-on` كلا `panel-bias-positive`/`panel-bias-negative` في `state=enabled` (تم الفحص عند 46 ثانية وعند 4 دقائق من uptime)، لكن الشاشة الفعلية سوداء تمامًا و`/sys/class/backlight` فارغ: لا يوجد في mainline مشغّل لوحة `j22_43_03_0c,vdo` (`mediatek-drm` لا يربط `dsi@14013000`) ولا مشغّل إضاءة خلفية |
 | rootfs، الشاشة، اللمس، GPU، Wi-Fi، شبكة USB، واجهة Cheip... | قيد الانتظار |
 
 السجل الذي يحتوي صفًا لكل محاولة هو [experimentos.md](experimentos.md). باختصار:
@@ -57,6 +58,7 @@
 - v7: أُضيف stub لـ `scp` بحالة معطلة وعقدة `zone-movable-cma-memory`؛ تمر هذه الفحوص و`mblock_sanity_check:PASS`، ثم يعلق LK في حلقة لا نهائية عند `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`.
 - v8: أُزيلت من DTS كل عقد `/reserved-memory` التي يضيفها LK بنفسه (يضيفها كـ `mblock-<n>-<name>` بعد فحصه) وتمرير `ramoops.*` عبر bootargs. يُظهر الهاتف نفسه كـ USB CDC ACM + ECM gadget، ويستجيب shell الخاص بـ initramfs على COM13، ويُظهر سجل النواة 32 عقدة `mblock-*` من LK، وتسجيل `ramoops`/pstore، وعمل UFS. ما زال Wi-Fi ينقصه firmware (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`).
 - v9: تغيير واحد في `drivers/gpu/drm/sysfb/simpledrm.c`: إذا كان framebuffer داخل `System RAM` (يحجزه LK بـ `map non-reusable` بدون `no-map`، فهو ضمن الخريطة الخطية)، يُستخدم `devm_memremap(..., MEMREMAP_WB)` + `iosys_map_set_vaddr` بدل `devm_ioremap_wc` الذي يرفضه arm64 على RAM. يرتبط `simpledrm` وتظهر `fb0`/`fbcon` (1080x2340، 135x146) و`/dev/dri/card0`؛ الشاشة الفعلية بانتظار التأكيد لأن النواة عند 31.7 ثانية تعطّل `panel-bias-positive`/`panel-bias-negative` (منظّمان بلا مستخدم لعدم وجود مشغّل لوحة J22).
+- v10: تغيير واحد في DTS: `regulator-always-on` على `panel_pos` (GPIO137، VSP) و`panel_neg` (GPIO138، VSN). يبقى منظّما الانحياز في `state=enabled` بعد 31.7 ثانية (حيث كان v9 يعطّلهما) وحتى 4 دقائق من uptime على الأقل؛ و`simpledrm` و`fb0` و`fbcon` تعمل كما في v9 بدون أخطاء. الشاشة الفعلية ما زالت سوداء تمامًا و`/sys/class/backlight` فارغ: قطع الانحياز لم يكن السبب الوحيد، لأن mainline لا يملك مشغّل لوحة J22 (`j22_43_03_0c,vdo`؛ `mediatek-drm` يطبع component match فقط ولا يربط `dsi@14013000` أبدًا) ولا مشغّل إضاءة خلفية FT8720M.
 
 لا تُنشر هنا أي صورة `boot`. اللقطات والصور والنسخ الاحتياطية محلية ويتجاهلها git.
 
@@ -67,7 +69,7 @@
 - [docs/BUCLE.md](docs/BUCLE.md): الحلقة Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): بطاقة العتاد مع الأدلة.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): مصفوفة المشغلات (الأصلي 4.14 مقابل mt6853-mainline).
-- [experimentos.md](experimentos.md): المحاولات v1 إلى v9، وسبب الفشل وأدلة كل منها.
+- [experimentos.md](experimentos.md): المحاولات v1 إلى v10، وسبب الفشل وأدلة كل منها.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): المجلد المخصص لطلب الدمج في cheip-os.
 - [reportes/](reportes/): سجلات الجلسات (ابدأ بـ [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): قالب التوثيق الخاص بـ cannong، بما فيه ما يجب ألا يظهر في هذا المستودع العام.
@@ -84,7 +86,7 @@
 ## الأدوات
 
 - للقراءة فقط، مجربة على الهاتف: `bash tools/estado.sh`، `bash tools/leer-pstore.sh`، `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v9.
+- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v10.
 - `bash tools/probar-boot.sh <imagen.img> --si`: مسودة، لم يُنفذ (يكتب في `boot`: فقط القبطان وبعد الموافقة).
 - `bash devices/xiaomi-cannong/build.sh`: يعيد بناء النواة المثبتة وinitramfs و`boot-mainline.img` على الحاسوب.
 
