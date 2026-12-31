@@ -1,0 +1,101 @@
+[English](README.md) | [Español](README.es.md) | [中文](README.zh.md) | [Русский](README.ru.md) | [العربية](README.ar.md)
+
+# Cheip OS على هاتفي Xiaomi Redmi Note 9T (cannong)
+
+أعمل على نقل Cheip OS إلى هاتفي Xiaomi Redmi Note 9T (`cannong`، MediaTek MT6853T).
+هذا هو دفتر عملي العام: ما أجرّبه، وما يجيب عليه الهاتف، وما لا يزال ناقصًا.
+نواة mainline لم تُقلع بعد على الهاتف؛ كل المحاولات توقفت حتى الآن داخل
+محمل الإقلاع (LK).
+
+- Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
+- نسختي (fork): https://github.com/vicentolabs/cheip-os
+- منفذ شقيق (realme Pad RMP2103، بنفس طريقة العمل): https://github.com/vicentolabs/realme-rmp2103-port
+- مجلد طلب الدمج (pull request): `devices/xiaomi-cannong/`
+- المشرف: vicentolabs
+
+## الهاتف
+
+| | |
+|---|---|
+| الطراز | Xiaomi Redmi Note 9T (`M2007J22G`) |
+| الاسم الرمزي | `cannong` (أما Redmi Note 9 5G فهو `cannon`) |
+| المعالج | MediaTek MT6853T (عائلة Dimensity 700/720)؛ شجرة الجهاز الأصلية: `mediatek,MT6853` |
+| المعالج / الرسوميات | 2x Cortex-A76 + 6x Cortex-A55 / Mali-G57 MC2 (Panfrost في mainline) |
+| الذاكرة / التخزين | 4 GB / 64-128 GB UFS (UFSHCI `11270000.ufshci`) |
+| الشاشة | 6.53 بوصة 1080 x 2340، 60 Hz؛ `LCM_name=dsi_vdo_j22_43_03_0c_lcm_drv` (لوحة "J22") |
+| اللمس | FocalTech `fts` على SPI4 (`11018000.spi4`)، `/dev/input/event2`؛ الأزرار `mtk-kpd` (`event1`) |
+| PMIC / الشحن | MT6359 + شريحة فرعية MT6360 (`mt6360_pmu_chg`)، مقياس بطارية MT6359 |
+| Wi-Fi / Bluetooth | MediaTek MT6631 (Wi-Fi، `soc2_0`) + connac1x (Bluetooth) |
+| الكاميرات / المستشعرات | 5 كاميرات في HAL؛ bmi220 (تسارع/جيروسكوب)، akm09918 (مغناطيسي)، مستشعر الإضاءة/القرب من MTK |
+| Android الأصلي | MIUI 14 Global `V14.0.4.0.SJEMIXM`، Android 12، النواة 4.14.186 |
+| محمل الإقلاع | LK مفتوح (`unlocked: yes`، verified boot orange)، وMagisk 31.1 على `boot` |
+
+توجد النسخ الاحتياطية وملفات الشركة المصنعة **خارج المستودع**، في
+`D:\Documentos\CheipOS\Xiaomi Redmi Note 9T\cannong-dump\`. الملخص مع الأدلة في
+[docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
+
+## الحالة (2026-12-31)
+
+| المرحلة | الحالة |
+|---|---|
+| خط الأساس: ROM الرسمية، Magisk/root، ADB، التقاط السجلات، نسخة النظام الأصلي | **تم واختُبر** في 2026-12-30 |
+| بناء mainline | النواة `7.3.0` (`mt6853-mainline/linux` الإيداع `43bc14ae`)، الإعدادات، DTS، initramfs وصور `boot` مبنية على الحاسوب |
+| اختبارات قسم `boot` | جُرّبت 7 صور على الهاتف (v1 إلى v7)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
+| ما يقبله LK الآن (v7) | يقرأ الصورة، AVB يمر، overlay الخاص بـ dtbo يمر، فحوص `/scp` والذاكرة تمر، و`mblock_sanity_check:PASS` |
+| أول إقلاع لـ mainline (وحدة التحكم/pstore) | **قيد الانتظار**: LK يتوقف عند `reserved_memory_conflict_check`؛ نواة mainline لم تكتب شيئًا بعد |
+| الشاشة، اللمس، GPU، USB، واجهة Cheip... | قيد الانتظار |
+
+السجل الذي يحتوي صفًا لكل محاولة هو [experimentos.md](experimentos.md). باختصار:
+
+- v1 وv2: أولى الصور، بـ FDT خام في حقل `dtb` وبدون AVB footer؛ لم يعد ADB، وما التُقط من pstore كان من Android الأصلي فقط.
+- v3: جدول DT؛ LK يقرأ الجدول لكن AVB يرفض الصورة (بدون AVB footer، `avb_ret = 6`).
+- v4: أُضيف AVB footer وvbmeta الأصلي؛ AVB يمر، لكن LK لا يستطيع إنشاء `/firmware` لأن FDT لا يحتوي على فراغ حر.
+- v5: أُضيف الفراغ ونُقلت strings؛ يفشل overlay الخاص بـ dtbo لأن DTB لا يحتوي على `/__symbols__`.
+- v6: أُنشئت 62 عقدة stub و`__symbols__`؛ يمر overlay ويتوقف LK عند `mt_boot.c:1120` لعدم وجود عقدة `mediatek,scp`.
+- v7: أُضيف stub لـ `scp` بحالة معطلة وعقدة `zone-movable-cma-memory`؛ تمر هذه الفحوص و`mblock_sanity_check:PASS`، ثم يعلق LK في حلقة لا نهائية عند `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`. هذا هو ما يجب إصلاحه تاليًا.
+
+لا تُنشر هنا أي صورة `boot`. اللقطات والصور والنسخ الاحتياطية محلية ويتجاهلها git.
+
+## من أين تبدأ
+
+- [docs/INVESTIGACION.md](docs/INVESTIGACION.md): المصادر المجمعة وما يقدمه كل منها.
+- [docs/PLAN.md](docs/PLAN.md): مراحل النقل والمعيار القابل للقياس في كل محاولة.
+- [docs/BUCLE.md](docs/BUCLE.md): الحلقة Android+Magisk -> build -> fastboot -> logs.
+- [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): بطاقة العتاد مع الأدلة.
+- [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): مصفوفة المشغلات (الأصلي 4.14 مقابل mt6853-mainline).
+- [experimentos.md](experimentos.md): المحاولات v1 إلى v7، وسبب الفشل وأدلة كل منها.
+- [devices/xiaomi-cannong/](devices/xiaomi-cannong/): المجلد المخصص لطلب الدمج في cheip-os.
+- [reportes/](reportes/): سجلات الجلسات (ابدأ بـ [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
+- [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): قالب التوثيق الخاص بـ cannong، بما فيه ما يجب ألا يظهر في هذا المستودع العام.
+
+## النواة
+
+نواة mainline من https://github.com/mt6853-mainline/linux، مثبتة على الإيداع
+`43bc14ae190f2fc181113e4f1fd594b937bb24f9` (الفرع `pecm30-v7.3`). قيمة sha512
+لأرشيف هذا الإيداع:
+`52fd3688577634c16d9f58a698852a0e91f737ee7649519f4a15e3fd642a93cd1377ba5d17aa1a34889ee775a6655c89e56684949e213dafbaa2127670bb90ce`.
+يتحقق منها `devices/xiaomi-cannong/build.sh` قبل البناء؛ التفاصيل في
+[devices/xiaomi-cannong/kernel/README.md](devices/xiaomi-cannong/kernel/README.md).
+
+## الأدوات
+
+- للقراءة فقط، مجربة على الهاتف: `bash tools/estado.sh`، `bash tools/leer-pstore.sh`، `bash tools/capturar-logs.sh`.
+- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v7.
+- `bash tools/probar-boot.sh <imagen.img> --si`: مسودة، لم يُنفذ (يكتب في `boot`: فقط القبطان وبعد الموافقة).
+- `bash devices/xiaomi-cannong/build.sh`: يعيد بناء النواة المثبتة وinitramfs و`boot-mainline.img` على الحاسوب.
+
+## بنية المستودع
+
+| المسار | المحتوى |
+|---|---|
+| `README*.md` | هذا الملف بالإنجليزية والإسبانية والصينية والروسية والعربية |
+| `devices/xiaomi-cannong/` | المجلد المخصص لطلب الدمج في cheip-os |
+| `devices/xiaomi-cannong/kernel/` | DTS والإعدادات والرقعة `0001-...patch` وملاحظات النواة |
+| `devices/xiaomi-cannong/build.sh` | بناء قابل للتكرار على الحاسوب |
+| `docs/` | البحث، الخطة، الحلقة، العتاد والمشغلات |
+| `reportes/` | سجلات الجلسات |
+| `tools/` | سكربتات القراءة وباني صورة boot |
+
+## الترخيص
+
+GPL-3.0-or-later، مثل Cheip OS. انظر [LICENSE](LICENSE).

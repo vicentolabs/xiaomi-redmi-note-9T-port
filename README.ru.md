@@ -1,0 +1,102 @@
+[English](README.md) | [Español](README.es.md) | [中文](README.zh.md) | [Русский](README.ru.md) | [العربية](README.ar.md)
+
+# Cheip OS на моём Xiaomi Redmi Note 9T (cannong)
+
+Я портирую Cheip OS на свой Xiaomi Redmi Note 9T (`cannong`, MediaTek MT6853T).
+Это мой открытый рабочий журнал: что я пробую, как отвечает телефон и чего
+ещё не хватает. Основное ядро (mainline) ещё ни разу не запустилось на
+телефоне; все попытки пока заканчивались внутри загрузчика (LK).
+
+- Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
+- Мой форк: https://github.com/vicentolabs/cheip-os
+- Соседний порт (realme Pad RMP2103, тот же подход): https://github.com/vicentolabs/realme-rmp2103-port
+- Папка для pull request: `devices/xiaomi-cannong/`
+- Сопровождающий: vicentolabs
+
+## Телефон
+
+| | |
+|---|---|
+| Модель | Xiaomi Redmi Note 9T (`M2007J22G`) |
+| Кодовое имя | `cannong` (у Redmi Note 9 5G - `cannon`) |
+| SoC | MediaTek MT6853T (семейство Dimensity 700/720); стоковый DT: `mediatek,MT6853` |
+| CPU / GPU | 2x Cortex-A76 + 6x Cortex-A55 / Mali-G57 MC2 (в mainline - Panfrost) |
+| ОЗУ / память | 4 ГБ / 64-128 ГБ UFS (UFSHCI `11270000.ufshci`) |
+| Экран | 6,53" 1080 x 2340, 60 Гц; `LCM_name=dsi_vdo_j22_43_03_0c_lcm_drv` (панель "J22") |
+| Сенсор | FocalTech `fts` на SPI4 (`11018000.spi4`), `/dev/input/event2`; кнопки `mtk-kpd` (`event1`) |
+| PMIC / зарядка | MT6359 + суб-PMIC MT6360 (`mt6360_pmu_chg`), топливомер MT6359 |
+| Wi-Fi / BT | MediaTek MT6631 (Wi-Fi, `soc2_0`) + connac1x (BT) |
+| Камеры / датчики | 5 камер в HAL; bmi220 (акселерометр/гироскоп), akm09918 (магнитометр), MTK датчик света/приближения |
+| Стоковый Android | MIUI 14 Global `V14.0.4.0.SJEMIXM`, Android 12, ядро 4.14.186 |
+| Загрузчик | LK разблокирован (`unlocked: yes`, verified boot orange), Magisk 31.1 на `boot` |
+
+Дампы и вендорские блобы лежат **вне репозитория**, в
+`D:\Documentos\CheipOS\Xiaomi Redmi Note 9T\cannong-dump\`. Сводка с
+доказательствами - в [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
+
+## Статус (2026-12-31)
+
+| Этап | Состояние |
+|---|---|
+| Базовая линия Android: стоковая ROM, Magisk/root, ADB, сбор логов, стоковый дамп | **сделано и проверено** 2026-12-30 |
+| Сборка mainline | ядро `7.3.0` (`mt6853-mainline/linux`, коммит `43bc14ae`), конфиг, DTS, initramfs и образы `boot` собраны на хосте |
+| Тесты раздела `boot` | 7 образов проверено на телефоне (v1-v7); после каждой неудачной попытки я восстанавливал резервную копию стокового `boot` |
+| Что LK уже принимает (v7) | читает образ, AVB проходит, overlay dtbo проходит, проверки `/scp` и памяти проходят, `mblock_sanity_check:PASS` |
+| Первый запуск mainline (консоль/pstore) | **ожидается**: LK застревает на `reserved_memory_conflict_check`; ядро mainline пока ничего не вывело |
+| Дисплей, сенсор, GPU, USB, shell Cheip... | ожидается |
+
+Журнал, по одной строке на попытку, - [experimentos.md](experimentos.md). Коротко:
+
+- v1 и v2: первые образы, сырой FDT в поле `dtb` и без AVB footer; ADB не вернулся, а снятый pstore был только от стокового Android.
+- v3: таблица DT; LK читает таблицу, но AVB отклоняет образ (нет AVB footer, `avb_ret = 6`).
+- v4: добавлены AVB footer и стоковый vbmeta; AVB проходит, но LK не может создать `/firmware`, потому что в FDT нет свободного промежутка.
+- v5: добавлены промежуток и перенос strings; overlay dtbo падает, потому что в DTB нет `/__symbols__`.
+- v6: сгенерированы 62 stub-узла и `__symbols__`; overlay проходит, и LK останавливается на `mt_boot.c:1120`, потому что нет узла `mediatek,scp`.
+- v7: добавлены отключённый stub `scp` и узел `zone-movable-cma-memory`; эти проверки проходят, `mblock_sanity_check:PASS`, после чего LK бесконечно застревает на `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`. Это следующее, что нужно исправить.
+
+Образы `boot` здесь не распространяются. Снимки, образы и резервные копии
+хранятся локально и игнорируются git.
+
+## Куда смотреть
+
+- [docs/INVESTIGACION.md](docs/INVESTIGACION.md): собранные источники и что даёт каждый.
+- [docs/PLAN.md](docs/PLAN.md): этапы порта и измеримый критерий каждой попытки.
+- [docs/BUCLE.md](docs/BUCLE.md): цикл Android+Magisk -> сборка -> fastboot -> логи.
+- [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): карточка железа с доказательствами.
+- [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): матрица драйверов (стоковый 4.14 против mt6853-mainline).
+- [experimentos.md](experimentos.md): попытки v1-v7, причина отказа и доказательства каждой.
+- [devices/xiaomi-cannong/](devices/xiaomi-cannong/): папка для pull request в cheip-os.
+- [reportes/](reportes/): записи о работе (начните с [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
+- [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): шаблон документации cannong, включая то, чего не должно быть в этом открытом репозитории.
+
+## Ядро
+
+Основное ядро из https://github.com/mt6853-mainline/linux, закреплено на коммите
+`43bc14ae190f2fc181113e4f1fd594b937bb24f9` (ветка `pecm30-v7.3`). sha512
+тарбола этого коммита:
+`52fd3688577634c16d9f58a698852a0e91f737ee7649519f4a15e3fd642a93cd1377ba5d17aa1a34889ee775a6655c89e56684949e213dafbaa2127670bb90ce`.
+`devices/xiaomi-cannong/build.sh` проверяет его перед сборкой; подробности - в
+[devices/xiaomi-cannong/kernel/README.md](devices/xiaomi-cannong/kernel/README.md).
+
+## Инструменты
+
+- Только чтение, проверено на телефоне: `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
+- `bash tools/construir-boot.sh <salida.img>`: собирает образ boot на хосте (таблица DT, stub-узлы dtbo, AVB footer из стокового `boot.img`). Использовался для v1-v7.
+- `bash tools/probar-boot.sh <imagen.img> --si`: черновик, не запускался (пишет в `boot`: только капитан и с одобрения).
+- `bash devices/xiaomi-cannong/build.sh`: воспроизводит закреплённое ядро, initramfs и `boot-mainline.img` на хосте.
+
+## Структура
+
+| Путь | Содержимое |
+|---|---|
+| `README*.md` | Этот файл на английском, испанском, китайском, русском и арабском |
+| `devices/xiaomi-cannong/` | Папка для pull request в cheip-os |
+| `devices/xiaomi-cannong/kernel/` | DTS, конфиг, патч `0001-...patch` и заметки по ядру |
+| `devices/xiaomi-cannong/build.sh` | Воспроизводимая сборка на хосте |
+| `docs/` | Исследование, план, цикл, железо и драйверы |
+| `reportes/` | Записи о работе |
+| `tools/` | Скрипты чтения и сборки образа boot |
+
+## Лицензия
+
+GPL-3.0-or-later, как и Cheip OS. См. [LICENSE](LICENSE).
