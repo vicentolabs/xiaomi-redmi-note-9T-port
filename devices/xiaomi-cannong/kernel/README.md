@@ -1,6 +1,6 @@
 # Kernel de xiaomi-cannong
 
-Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs (boot v8, 2026-12-31)**. Antes de v8 solo se habia probado hasta LK (boot v1-v7).
+Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs y `simpledrm` ya crea `fb0`/`fbcon` (boot v9, 2026-12-31)**. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap` y falta confirmar la pantalla fisica.
 
 ## Base fijada
 
@@ -66,17 +66,33 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   ramoops` y los 32 `mblock-*` de LK en el FDT de runtime; Wi-Fi aun no carga
   firmware (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`, -2). Ver
   `experimentos.md`.
+- Estado v9 (2026-12-31): DTS sin cambios respecto a v8 (mismo DTB, mismo
+  sha256). El cambio de v9 es solo el parche 0002 en `simpledrm.c`. En el log,
+  `panel-bias-negative`/`panel-bias-positive: disabling` a los 31,7 s apagan
+  la polarizacion del panel porque los reguladores fijos no tienen consumidor
+  (el panel `j22_43_03_0c,vdo` no tiene driver mainline y `mediatek-drm` no
+  enlaza). Para la pantalla fisica, v10 anade `regulator-always-on` a
+  `panel_pos`/`panel_neg`.
 
-## Serie de parches prevista (se numeran cuando existan: `0001-...patch`)
+## Serie de parches (se numeran cuando existen: `0001-...patch`)
 
 1. `0001-arm64-dts-mediatek-add-xiaomi-cannong.patch` - DTS de placa (hecho y
    regenerado en v8, 857 lineas; compilado y probado hasta la shell del
-   initramfs).
-2. Panel J22: driver y secuencias on/off, backlight (pendiente; confirmar
-   FT8719 vs FT8720M en el kernel GPL de Xiaomi).
-3. Tactil FTS en SPI4: probar `edt-ft5x06` con `focaltech,ft8719` (pendiente en
+   initramfs; DTS sin cambios en v9).
+2. `0002-drm-simpledrm-map-System-RAM-framebuffer-via-memremap.patch` - mapea
+   el framebuffer de LK con `devm_memremap(..., MEMREMAP_WB)` cuando cae en
+   `System RAM` (`map non-reusable`, sin `no-map`) en vez de `devm_ioremap_wc`
+   (hecho y probado en v9, 49 lineas, sha256
+   `d28825366843722c17fc0dc9c0194747bbea8a91617b8132d9da8be39023f78e`; hace
+   falta en el arbol antes de compilar el kernel de v9 en adelante, o el
+   warning de `ioremap` y el probe -12 vuelven).
+3. Panel J22: driver y secuencias on/off, backlight (pendiente; confirmar
+   FT8720M en el kernel GPL de Xiaomi; LK usa `dsi_vdo_j22_43_03_0c_lcm_drv`
+   y el backlight de `ft8720`). v10 propone antes `regulator-always-on` en
+   `panel_pos`/`panel_neg` para confirmar la pantalla fisica con fbcon.
+4. Tactil FTS en SPI4: probar `edt-ft5x06` con `focaltech,ft8719` (pendiente en
    telefono).
-4. Wi-Fi MT6631 / BT connac1x, audio MT6359, Panfrost, sensores (ver
+5. Wi-Fi MT6631 / BT connac1x, audio MT6359, Panfrost, sensores (ver
    `docs/DRIVERS-cannong.md`).
 
 ## Como reproducir (WSL Ubuntu 24.04)

@@ -5,8 +5,9 @@
 Estoy portando Cheip OS a mi Xiaomi Redmi Note 9T (`cannong`, MediaTek MT6853T).
 Este es mi cuaderno de trabajo publico: lo que pruebo, lo que responde el
 telefono y lo que sigue faltando. El kernel mainline ya arranca en el telefono
-hasta la shell del initramfs (boot v8, 2026-12-31); pantalla, Wi-Fi, red USB y
-Cheip OS siguen pendientes.
+hasta la shell del initramfs y `simpledrm` ya crea `fb0`/fbcon (boot v9,
+2026-12-31); falta confirmar la pantalla fisica, y Wi-Fi, red USB y Cheip OS
+siguen pendientes.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - Mi fork: https://github.com/vicentolabs/cheip-os
@@ -41,9 +42,10 @@ evidencia en [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 |---|---|
 | Linea base Android: ROM oficial, Magisk/root, ADB, captura de logs, volcado stock | **hecho y probado** el 2026-12-30 |
 | Build mainline | kernel `7.3.0` (`mt6853-mainline/linux` commit `43bc14ae`), config, DTS, initramfs e imagenes `boot` compilados en host |
-| Pruebas en la particion `boot` | 8 imagenes probadas en el telefono (v1 a v8); tras cada intento fallido restaure el respaldo de la `boot` stock |
+| Pruebas en la particion `boot` | 9 imagenes probadas en el telefono (v1 a v9); tras cada intento fallido restaure el respaldo de la `boot` stock |
 | v7 (ultimo intento parado en LK) | AVB, overlay del dtbo, chequeos de `/scp` y memoria pasan, `mblock_sanity_check:PASS`; LK se queda en bucle en `reserved_memory_conflict_check` |
 | Arranque mainline (v8) | **arranca el kernel mainline** `7.3.0-g8011896ca913-dirty` hasta la shell `pecm30 # ` del initramfs; consola por el gadget serie USB (CDC ACM, COM13), `ramoops`/pstore registrado por bootargs |
+| Pantalla (v9) | `simpledrm` enlaza sobre el framebuffer que reserva LK (`0x7be80000/0x1d80000`, `map non-reusable`), crea `fb0`/`fbcon` 135x146 y `/dev/dri/card0`; sin `ioremap` sobre RAM; falta confirmar la pantalla fisica (a los 31,7 s se apagan los reguladores `panel-bias-*` al no haber driver del panel J22) |
 | Rootfs, pantalla, tactil, GPU, Wi-Fi, red USB, shell Cheip... | pendiente |
 
 El registro con una fila por intento es [experimentos.md](experimentos.md). En corto:
@@ -55,6 +57,7 @@ El registro con una fila por intento es [experimentos.md](experimentos.md). En c
 - v6: 62 stubs y `__symbols__` generados; el overlay pasa y LK corta en `mt_boot.c:1120` porque no hay nodo `mediatek,scp`.
 - v7: stub `scp` deshabilitado y nodo `zone-movable-cma-memory`; esos chequeos pasan, `mblock_sanity_check:PASS`, y LK se queda en bucle en `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`.
 - v8: fuera de la DTS todos los nodos de `/reserved-memory` que inyecta LK (los anade el mismo como `mblock-<n>-<name>` tras su chequeo) y `ramoops.*` por bootargs. El telefono enumera un gadget USB CDC ACM + ECM, la shell del initramfs responde en COM13 y el log del kernel muestra los 32 nodos `mblock-*` de LK, `ramoops`/pstore registrado y UFS funcionando. Wi-Fi sigue sin firmware (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`).
+- v9: un solo cambio en `drivers/gpu/drm/sysfb/simpledrm.c`: si el framebuffer cae en `System RAM` (LK lo reserva `map non-reusable`, sin `no-map`, asi que esta en el mapeo lineal), usa `devm_memremap(..., MEMREMAP_WB)` + `iosys_map_set_vaddr` en vez de `devm_ioremap_wc`, que arm64 rechaza sobre RAM. `simpledrm` enlaza, `fb0`/`fbcon` (1080x2340, 135x146) y `/dev/dri/card0` existen; la pantalla fisica esta pendiente de confirmar porque a los 31,7 s el kernel apaga `panel-bias-positive`/`panel-bias-negative` (reguladores sin consumidor al no haber driver del panel J22).
 
 Aqui no se reparte ninguna imagen `boot`. Las capturas, imagenes y respaldos son
 locales y git los ignora.
@@ -66,7 +69,7 @@ locales y git los ignora.
 - [docs/BUCLE.md](docs/BUCLE.md): el bucle Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): ficha de hardware con evidencia.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): matriz de drivers (stock 4.14 frente a mt6853-mainline).
-- [experimentos.md](experimentos.md): intentos v1 a v8, causa raiz y evidencia de cada uno.
+- [experimentos.md](experimentos.md): intentos v1 a v9, causa raiz y evidencia de cada uno.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): carpeta destinada al PR de cheip-os.
 - [reportes/](reportes/): acta de cada sesion de trabajo (empezar por [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): plantilla de documentacion de cannong (incluye las normas de lo que no debe salir en este repo publico).
@@ -83,7 +86,7 @@ estan en [devices/xiaomi-cannong/kernel/README.md](devices/xiaomi-cannong/kernel
 ## Herramientas
 
 - Lectura (probadas en el telefono): `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: genera la imagen `boot` en host (tabla DT, stubs del dtbo, footer AVB de una `boot.img` stock). Usado para v1 a v8.
+- `bash tools/construir-boot.sh <salida.img>`: genera la imagen `boot` en host (tabla DT, stubs del dtbo, footer AVB de una `boot.img` stock). Usado para v1 a v9.
 - `bash tools/probar-boot.sh <imagen.img> --si`: borrador, sin ejecutar (escribe en `boot`: solo el capitan y con visto bueno).
 - `bash devices/xiaomi-cannong/build.sh`: reproduce el kernel fijado, el initramfs y `boot-mainline.img` en host.
 
@@ -93,7 +96,7 @@ estan en [devices/xiaomi-cannong/kernel/README.md](devices/xiaomi-cannong/kernel
 |---|---|
 | `README*.md` | Este archivo en ingles, espanol, chino, ruso y arabe |
 | `devices/xiaomi-cannong/` | Carpeta destinada al PR de cheip-os |
-| `devices/xiaomi-cannong/kernel/` | DTS, config, parche `0001-...patch` y notas del kernel |
+| `devices/xiaomi-cannong/kernel/` | DTS, config, parches `0001-...patch` y `0002-...patch` y notas del kernel |
 | `devices/xiaomi-cannong/build.sh` | Build reproducible en host |
 | `docs/` | Investigacion, plan, bucle, hardware y drivers |
 | `reportes/` | Actas de cada sesion |
