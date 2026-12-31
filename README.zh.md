@@ -4,7 +4,8 @@
 
 我正在把 Cheip OS 移植到我的小米 Redmi Note 9T（`cannong`，MediaTek MT6853T）。
 这是公开的工作笔记：我尝试了什么、手机给出了什么回应、还缺什么。主线内核
-还没有在手机上启动过；到目前为止所有尝试都停在引导加载程序（LK）里。
+已经在手机上启动到 initramfs shell（boot v8，2026-12-31）；显示、Wi-Fi、USB 网络
+和 Cheip OS 本身仍待完成。
 
 - Cheip OS：https://github.com/cheipstudio-cmyk/cheip-os
 - 我的 fork：https://github.com/vicentolabs/cheip-os
@@ -39,10 +40,10 @@
 |---|---|
 | Android 基线：官方 ROM、Magisk/root、ADB、日志抓取、原厂转储 | **2026-12-30 完成并验证** |
 | 主线构建 | 内核 `7.3.0`（`mt6853-mainline/linux` 提交 `43bc14ae`）、配置、DTS、initramfs 和 `boot` 镜像均已在主机上编译 |
-| `boot` 分区测试 | 在手机上试了 7 个镜像（v1 到 v7）；每次失败后都恢复了原厂 `boot` 备份 |
-| LK 现在能通过的部分（v7） | 读取镜像、AVB 通过、dtbo overlay 通过、`/scp` 和内存检查通过、`mblock_sanity_check:PASS` |
-| 主线首次启动（控制台/pstore） | **待完成**：LK 卡在 `reserved_memory_conflict_check`；主线内核还没有输出任何内容 |
-| 显示、触摸、GPU、USB、Cheip shell…… | 待完成 |
+| `boot` 分区测试 | 在手机上试了 8 个镜像（v1 到 v8）；每次失败后都恢复了原厂 `boot` 备份 |
+| v7（最后一次停在 LK 的尝试） | AVB、dtbo overlay、`/scp` 和内存检查通过，`mblock_sanity_check:PASS`；LK 卡在 `reserved_memory_conflict_check` |
+| 主线启动（v8） | **主线内核已启动** `7.3.0-g8011896ca913-dirty`，直到 initramfs 的 `pecm30 # ` shell；控制台走 USB 串口 gadget（CDC ACM，COM13），`ramoops`/pstore 通过 bootargs 注册 |
+| rootfs、显示、触摸、GPU、Wi-Fi、USB 网络、Cheip shell…… | 待完成 |
 
 每次尝试一行记录的日志是 [experimentos.md](experimentos.md)。简要来说：
 
@@ -51,7 +52,8 @@
 - v4：加入 AVB footer 和原厂 vbmeta；AVB 通过，但 FDT 中没有空闲间隙，LK 无法创建 `/firmware`。
 - v5：加入间隙并重排 strings；dtbo overlay 失败，因为 DTB 没有 `/__symbols__`。
 - v6：生成 62 个 stub 节点和 `__symbols__`；overlay 通过，但因为没有 `mediatek,scp` 节点，LK 在 `mt_boot.c:1120` 中止。
-- v7：加入禁用的 `scp` stub 和 `zone-movable-cma-memory` 节点；这些检查通过，`mblock_sanity_check:PASS`，然后 LK 在 `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1` 处死循环。这是下一步要修的地方。
+- v7：加入禁用的 `scp` stub 和 `zone-movable-cma-memory` 节点；这些检查通过，`mblock_sanity_check:PASS`，然后 LK 在 `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1` 处死循环。
+- v8：从 DTS 中删除了 LK 自己会注入的所有 `/reserved-memory` 节点（LK 在其检查之后以 `mblock-<n>-<name>` 添加它们），并通过 bootargs 传入 `ramoops.*`。手机枚举出 USB CDC ACM + ECM gadget，initramfs shell 在 COM13 上响应，内核日志显示 LK 的 32 个 `mblock-*` 节点、`ramoops`/pstore 已注册、UFS 正常工作。Wi-Fi 仍缺固件（`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`）。
 
 这里不发布任何 `boot` 镜像。抓取、镜像和备份都在本地，git 已忽略。
 
@@ -62,7 +64,7 @@
 - [docs/BUCLE.md](docs/BUCLE.md)：Android+Magisk -> 构建 -> fastboot -> 日志 的循环。
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md)：带证据的硬件表。
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md)：驱动矩阵（原厂 4.14 对比 mt6853-mainline）。
-- [experimentos.md](experimentos.md)：v1 到 v7 的尝试、根因和证据。
+- [experimentos.md](experimentos.md)：v1 到 v8 的尝试、根因和证据。
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/)：cheip-os pull request 用的文件夹。
 - [reportes/](reportes/)：每次工作的记录（先看 [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)）。
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md)：cannong 的文档模板，包括这个公开仓库里不能出现的内容。
@@ -79,7 +81,7 @@ tarball 的 sha512 是
 ## 工具
 
 - 只读，已在手机上验证：`bash tools/estado.sh`、`bash tools/leer-pstore.sh`、`bash tools/capturar-logs.sh`。
-- `bash tools/construir-boot.sh <salida.img>`：在主机上生成 boot 镜像（DT 表、dtbo stubs、来自原厂 `boot.img` 的 AVB footer）。用来生成 v1 到 v7。
+- `bash tools/construir-boot.sh <salida.img>`：在主机上生成 boot 镜像（DT 表、dtbo stubs、来自原厂 `boot.img` 的 AVB footer）。用来生成 v1 到 v8。
 - `bash tools/probar-boot.sh <imagen.img> --si`：草稿，尚未执行（会写入 `boot`：只由机长在同意后执行）。
 - `bash devices/xiaomi-cannong/build.sh`：在主机上复现固定版本的内核、initramfs 和 `boot-mainline.img`。
 

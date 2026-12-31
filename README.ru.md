@@ -4,8 +4,9 @@
 
 Я портирую Cheip OS на свой Xiaomi Redmi Note 9T (`cannong`, MediaTek MT6853T).
 Это мой открытый рабочий журнал: что я пробую, как отвечает телефон и чего
-ещё не хватает. Основное ядро (mainline) ещё ни разу не запустилось на
-телефоне; все попытки пока заканчивались внутри загрузчика (LK).
+ещё не хватает. Основное ядро (mainline) уже загружается на телефоне до shell
+initramfs (boot v8, 2026-12-31); дисплей, Wi-Fi, USB-сеть и сам Cheip OS
+пока отсутствуют.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - Мой форк: https://github.com/vicentolabs/cheip-os
@@ -40,10 +41,10 @@
 |---|---|
 | Базовая линия Android: стоковая ROM, Magisk/root, ADB, сбор логов, стоковый дамп | **сделано и проверено** 2026-12-30 |
 | Сборка mainline | ядро `7.3.0` (`mt6853-mainline/linux`, коммит `43bc14ae`), конфиг, DTS, initramfs и образы `boot` собраны на хосте |
-| Тесты раздела `boot` | 7 образов проверено на телефоне (v1-v7); после каждой неудачной попытки я восстанавливал резервную копию стокового `boot` |
-| Что LK уже принимает (v7) | читает образ, AVB проходит, overlay dtbo проходит, проверки `/scp` и памяти проходят, `mblock_sanity_check:PASS` |
-| Первый запуск mainline (консоль/pstore) | **ожидается**: LK застревает на `reserved_memory_conflict_check`; ядро mainline пока ничего не вывело |
-| Дисплей, сенсор, GPU, USB, shell Cheip... | ожидается |
+| Тесты раздела `boot` | 8 образов проверено на телефоне (v1-v8); после каждой неудачной попытки я восстанавливал резервную копию стокового `boot` |
+| v7 (последняя попытка, остановленная в LK) | AVB, overlay dtbo, проверки `/scp` и памяти проходят, `mblock_sanity_check:PASS`; LK застревает в `reserved_memory_conflict_check` |
+| Запуск mainline (v8) | **ядро mainline загружается** `7.3.0-g8011896ca913-dirty` до shell `pecm30 # ` initramfs; консоль через USB serial gadget (CDC ACM, COM13), `ramoops`/pstore зарегистрирован через bootargs |
+| rootfs, дисплей, сенсор, GPU, Wi-Fi, USB-сеть, shell Cheip... | ожидается |
 
 Журнал, по одной строке на попытку, - [experimentos.md](experimentos.md). Коротко:
 
@@ -52,7 +53,8 @@
 - v4: добавлены AVB footer и стоковый vbmeta; AVB проходит, но LK не может создать `/firmware`, потому что в FDT нет свободного промежутка.
 - v5: добавлены промежуток и перенос strings; overlay dtbo падает, потому что в DTB нет `/__symbols__`.
 - v6: сгенерированы 62 stub-узла и `__symbols__`; overlay проходит, и LK останавливается на `mt_boot.c:1120`, потому что нет узла `mediatek,scp`.
-- v7: добавлены отключённый stub `scp` и узел `zone-movable-cma-memory`; эти проверки проходят, `mblock_sanity_check:PASS`, после чего LK бесконечно застревает на `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`. Это следующее, что нужно исправить.
+- v7: добавлены отключённый stub `scp` и узел `zone-movable-cma-memory`; эти проверки проходят, `mblock_sanity_check:PASS`, после чего LK бесконечно застревает на `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`.
+- v8: из DTS убраны все узлы `/reserved-memory`, которые внедряет сам LK (он добавляет их как `mblock-<n>-<name>` после своей проверки), а `ramoops.*` передаётся через bootargs. Телефон определяется как USB CDC ACM + ECM gadget, shell initramfs отвечает на COM13, в логе ядра видны 32 узла `mblock-*` от LK, зарегистрированный `ramoops`/pstore и работающий UFS. Для Wi-Fi всё ещё нет прошивки (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`).
 
 Образы `boot` здесь не распространяются. Снимки, образы и резервные копии
 хранятся локально и игнорируются git.
@@ -64,7 +66,7 @@
 - [docs/BUCLE.md](docs/BUCLE.md): цикл Android+Magisk -> сборка -> fastboot -> логи.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): карточка железа с доказательствами.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): матрица драйверов (стоковый 4.14 против mt6853-mainline).
-- [experimentos.md](experimentos.md): попытки v1-v7, причина отказа и доказательства каждой.
+- [experimentos.md](experimentos.md): попытки v1-v8, причина отказа и доказательства каждой.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): папка для pull request в cheip-os.
 - [reportes/](reportes/): записи о работе (начните с [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): шаблон документации cannong, включая то, чего не должно быть в этом открытом репозитории.
@@ -81,7 +83,7 @@
 ## Инструменты
 
 - Только чтение, проверено на телефоне: `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: собирает образ boot на хосте (таблица DT, stub-узлы dtbo, AVB footer из стокового `boot.img`). Использовался для v1-v7.
+- `bash tools/construir-boot.sh <salida.img>`: собирает образ boot на хосте (таблица DT, stub-узлы dtbo, AVB footer из стокового `boot.img`). Использовался для v1-v8.
 - `bash tools/probar-boot.sh <imagen.img> --si`: черновик, не запускался (пишет в `boot`: только капитан и с одобрения).
 - `bash devices/xiaomi-cannong/build.sh`: воспроизводит закреплённое ядро, initramfs и `boot-mainline.img` на хосте.
 

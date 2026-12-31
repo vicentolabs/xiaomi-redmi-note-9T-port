@@ -1,6 +1,6 @@
 # Kernel de xiaomi-cannong
 
-Estado: **DTS, config y build hechos en host; en el telefono solo se ha probado hasta LK (boot v1-v7)**. Nada de mainline ha arrancado en el telefono.
+Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs (boot v8, 2026-12-31)**. Antes de v8 solo se habia probado hasta LK (boot v1-v7).
 
 ## Base fijada
 
@@ -30,10 +30,12 @@ Estado: **DTS, config y build hechos en host; en el telefono solo se ha probado 
   `arch/arm64/boot/dts/mediatek/mt6853-cannong.dts` y su linea en el Makefile.
 - `mt6853-cannong.dts` esta tambien en esta carpeta como fuente legible.
 - Datos de placa sacados de `cannong-dump/android-stock/device-tree/`:
-  memoria 4 GB en `0x40000000`; reserved-memory con los mblock del volcado
-  (ramoops `0x4d010000/0xe0000` console `0x40000` pmsg `0x10000`, ATF, TEE, gz,
-  SPM, SSPM, MCUPM, ADSP, MD, DRCP/dramc, framebuffer LK
-  `0x7be80000/0x1d80000`); UFS `11270000.ufshci`; USB OTG; PMIC MT6359 +
+  memoria 4 GB en `0x40000000`; reserved-memory: LK inyecta el mismo los
+  mblock del volcado (`mblock-1..32` en runtime: ATF, TEE, gz, SPM, SSPM,
+  MCUPM, PICACHU, pstore `0x4d010000/0xe0000` console `0x40000` pmsg
+  `0x10000`, minirdump, framebuffer `0x7be80000/0x1d80000`, MD, DRDI, DPM,
+  DRAMC RK0/RK1...), asi que la DTS no los declara (ver Estado v8); UFS
+  `11270000.ufshci`; USB OTG; PMIC MT6359 +
   MT6360 en i2c5; panel `j22_43_03_0c,vdo` en `dsi@14013000` (reset GPIO86,
   bias GPIO137/138); tactil `focaltech,ft8719` en SPI4 (IRQ GPIO14, reset
   GPIO15); SPI4 pins confirmed against the GPL kernel: GPIO12 (MISO),
@@ -43,21 +45,33 @@ Estado: **DTS, config y build hechos en host; en el telefono solo se ha probado 
 - `&cam1` se deja deshabilitado y sin `port`: el dtsi apunta a labels de
   sensores que solo existen en `mt6853-pecm30.dts`.
 - Compilado con `dtc`/kbuild sin errores ni warnings: `mt6853-cannong.dtb`
-  (44837 bytes, sha256
-  `09704167f109e132b7f112967d640cf6f193fd9da1da7d69f4bd6474de333253`).
-- Estado v7 (2026-12-31): la DTS anade el nodo raiz
-  `scp { compatible = "mediatek,scp"; status = "disabled"; };` y el nodo vacio
-  `zone-movable-cma-memory` en `/reserved-memory`. Con eso LK pasa el assert de
-  SCP y `mblock_sanity_check:PASS`, pero se queda en bucle en
-  `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`. Entre los nodos de
-  `/reserved-memory` esta `atf_reserved: atf@4ce00000 { reg = <0x0 0x4ce00000
-  0x0 0x200000>; no-map; };`: el log de v7 senala ese nodo frente a la entrada 6
-  (`atf-reserved`) de la lista de LK. Ver `experimentos.md`.
+  (42322 bytes, sha256
+  `af49b8db0e5f11e2fe87dbe3b39c4933a6d78f6f182513aebf8c54d294fdbfc3`).
+- Estado v8 (2026-12-31): el kernel mainline arranca en el telefono
+  (`7.3.0-g8011896ca913-dirty`, consola `pecm30 # ` en COM13) hasta la shell
+  del initramfs. La DTS deja en `/reserved-memory` solo
+  `wifi-reserve-memory@be000000` (`shared-dma-pool`, 6 MB),
+  `consys-reserve-memory@bf000000` (4 MB) y el marcador vacio
+  `zone-movable-cma-memory`; conserva el stub raiz
+  `scp { compatible = "mediatek,scp"; status = "disabled"; };`. Los nodos
+  que LK gestiona (atf, tee, gz, spm, sspm, mcupm, picachu, ramoops/pstore,
+  framebuffer, md, drdi...) no se declaran: LK los inyecta como
+  `mblock-<n>-<name>` tras `reserved_memory_conflict_check`; declararlos hacia
+  que el chequeo abortara (v7) o desplazaba el reparto de LK. `pstore` va por
+  bootargs `ramoops.mem_address=0x4d010000 ramoops.mem_size=0xe0000
+  ramoops.record_size=0x1000 ramoops.console_size=0x40000
+  ramoops.ftrace_size=0x1000 ramoops.pmsg_size=0x10000` en `/chosen` (el
+  `mblock-18-pstore` de LK usa `mediatek,pstore`, que mainline no enlaza).
+  En v8 `dmesg` confirma `ramoops: using module parameters`, `pstore: Registered
+  ramoops` y los 32 `mblock-*` de LK en el FDT de runtime; Wi-Fi aun no carga
+  firmware (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`, -2). Ver
+  `experimentos.md`.
 
 ## Serie de parches prevista (se numeran cuando existan: `0001-...patch`)
 
 1. `0001-arm64-dts-mediatek-add-xiaomi-cannong.patch` - DTS de placa (hecho y
-   regenerado en v7, 1.056 lineas; compilado y probado hasta LK).
+   regenerado en v8, 857 lineas; compilado y probado hasta la shell del
+   initramfs).
 2. Panel J22: driver y secuencias on/off, backlight (pendiente; confirmar
    FT8719 vs FT8720M en el kernel GPL de Xiaomi).
 3. Tactil FTS en SPI4: probar `edt-ft5x06` con `focaltech,ft8719` (pendiente en

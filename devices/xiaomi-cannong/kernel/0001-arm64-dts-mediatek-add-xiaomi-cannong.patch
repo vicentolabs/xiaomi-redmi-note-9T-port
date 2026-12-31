@@ -12,10 +12,10 @@ index 4e2d220ac..58ce83732 100644
  DTC_FLAGS_mt7986a-bananapi-bpi-r3 := -@
 diff --git a/arch/arm64/boot/dts/mediatek/mt6853-cannong.dts b/arch/arm64/boot/dts/mediatek/mt6853-cannong.dts
 new file mode 100644
-index 000000000..a53dfdc19
+index 000000000..0bb2fe42b
 --- /dev/null
 +++ b/arch/arm64/boot/dts/mediatek/mt6853-cannong.dts
-@@ -0,0 +1,1038 @@
+@@ -0,0 +1,839 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Device Tree Source for Xiaomi Redmi Note 9T (cannong), MediaTek MT6853T.
@@ -69,7 +69,7 @@ index 000000000..a53dfdc19
 +
 +	chosen {
 +		stdout-path = "serial0:921600n1";
-+		bootargs = "earlycon console=ttyS0,921600n1 console=tty0 rdinit=/init ignore_loglevel clk_ignore_unused";
++		bootargs = "earlycon console=ttyS0,921600n1 console=tty0 rdinit=/init ignore_loglevel clk_ignore_unused ramoops.mem_address=0x4d010000 ramoops.mem_size=0xe0000 ramoops.record_size=0x1000 ramoops.console_size=0x40000 ramoops.ftrace_size=0x1000 ramoops.pmsg_size=0x10000";
 +	};
 +
 +	/* Stock panel bias rails: GPIO137 (VSP) and GPIO138 (VSN). */
@@ -153,221 +153,22 @@ index 000000000..a53dfdc19
 +		#size-cells = <2>;
 +		ranges;
 +
-+		/* mblock-7: Arm Trusted Firmware (same as PECM30). */
-+		atf_reserved: atf@4ce00000 {
-+			reg = <0x0 0x4ce00000 0x0 0x200000>;
-+			no-map;
-+		};
-+
-+		/* mblock-17: aee_debug_kinfo / MediaTek RAM console. */
-+		ram_console: ram-console@4d000000 {
-+			reg = <0x0 0x4d000000 0x0 0x10000>;
-+			no-map;
-+		};
-+
-+		/* mblock-18: pstore, identical to the stock bootargs. */
-+		ramoops: ramoops@4d010000 {
-+			compatible = "ramoops";
-+			reg = <0x0 0x4d010000 0x0 0xe0000>;
-+			record-size = <0x1000>;
-+			console-size = <0x40000>;
-+			ftrace-size = <0x1000>;
-+			pmsg-size = <0x10000>;
-+			no-map;
-+		};
-+
-+		/* mblock-19: minirdump. */
-+		minirdump: minirdump@4d0f0000 {
-+			reg = <0x0 0x4d0f0000 0x0 0x10000>;
-+			no-map;
-+		};
-+
-+		/* mblock-16: PICACHU. */
-+		picachu_reserved: picachu@5ff00000 {
-+			reg = <0x0 0x5ff00000 0x0 0x80000>;
-+			no-map;
-+		};
-+
-+		/* mblock-33: ADSP. */
-+		adsp_reserved: adsp@78000000 {
-+			reg = <0x0 0x78000000 0x0 0x920000>;
-+			no-map;
-+		};
-+
-+		/* mblock-22: SPM. */
-+		spm_reserved: spm@77ff0000 {
-+			reg = <0x0 0x77ff0000 0x0 0x10000>;
-+			no-map;
-+		};
-+
-+		/* mblock-20: LK framebuffer carveout. */
-+		fb_reserved: framebuffer@7be80000 {
-+			reg = <0x0 0x7be80000 0x0 0x1d80000>;
-+			no-map;
-+		};
-+
-+		/* mblock-14: TEE reserved (0x70000000, 60 MB). */
-+		tee_reserved: tee@70000000 {
-+			reg = <0x0 0x70000000 0x0 0x3c00000>;
-+			no-map;
-+		};
-+
-+		/* mblock-13: TEE REE shared memory. */
-+		tee_ree: tee-ree@7dc00000 {
-+			reg = <0x0 0x7dc00000 0x0 0xc00000>;
-+			no-map;
-+		};
-+
-+		/* mblock-10: TEE secure memory. */
-+		tee_secmem: tee-secmem@7e800000 {
-+			reg = <0x0 0x7e800000 0x0 0x400000>;
-+			no-map;
-+		};
-+
-+		/* mblock-5: gz log. */
-+		gz_log: gz-log@7ec00000 {
-+			reg = <0x0 0x7ec00000 0x0 0x41000>;
-+			no-map;
-+		};
-+
-+		/* mblock-15: MCUPM. */
-+		mcupm_reserved: mcupm@7ed00000 {
-+			reg = <0x0 0x7ed00000 0x0 0x100000>;
-+			no-map;
-+		};
-+
-+		/* mblock-4: gz. */
-+		gz_reserved: gz@7ee00000 {
-+			reg = <0x0 0x7ee00000 0x0 0x1000000>;
-+			no-map;
-+		};
-+
-+		/* mblock-11: SSPM. */
-+		sspm_reserved: sspm@7feb0000 {
-+			reg = <0x0 0x7feb0000 0x0 0x100000>;
-+			no-map;
-+		};
-+
-+		/* mblock-6: log_store. */
-+		log_store: log-store@7ffbf000 {
-+			reg = <0x0 0x7ffbf000 0x0 0x40000>;
-+			no-map;
-+		};
-+
-+		/* mblock-3: emi_mbist_buf. */
-+		emi_mbist: emi-mbist@7ffff000 {
-+			reg = <0x0 0x7ffff000 0x0 0x1000>;
-+			no-map;
-+		};
-+
-+		/* mblock-32: AP/MD c_smem (0x88000000, 73.375 MB). */
-+		ap_md_c_smem: md-smem@88000000 {
-+			compatible = "mediatek,ap_md_c_smem";
-+			reg = <0x0 0x88000000 0x0 0x4960000>;
-+			no-map;
-+		};
-+
-+		/* mblock-31: AP/MD nc_smem. */
-+		ap_md_nc_smem: md-nc-smem@8e000000 {
-+			compatible = "mediatek,ap_md_nc_smem";
-+			reg = <0x0 0x8e000000 0x0 0x300000>;
-+			no-map;
-+		};
-+
-+		/* mblock-25: MD memory usage 1 (0x96000000, 30 MB). */
-+		md_usage1: md-usage@96000000 {
-+			compatible = "mediatek,md_mem_usage";
-+			reg = <0x0 0x96000000 0x0 0x1e00000>;
-+			no-map;
-+		};
-+
-+		/* mblock-30: DRDI. */
-+		drdi_mem: drdi@97e00000 {
-+			reg = <0x0 0x97e00000 0x0 0x100000>;
-+			no-map;
-+		};
-+
-+		/* mblock-26: MD memory usage 2. */
-+		md_usage2: md-usage@97f00000 {
-+			compatible = "mediatek,md_mem_usage";
-+			reg = <0x0 0x97f00000 0x0 0x10000>;
-+			no-map;
-+		};
-+
-+		/* mblock-27: MD memory usage 3. */
-+		md_usage3: md-usage@99000000 {
-+			compatible = "mediatek,md_mem_usage";
-+			reg = <0x0 0x99000000 0x0 0x150000>;
-+			no-map;
-+		};
-+
-+		/* mblock-28: MD memory usage 4. */
-+		md_usage4: md-usage@9a000000 {
-+			compatible = "mediatek,md_mem_usage";
-+			reg = <0x0 0x9a000000 0x0 0x7440000>;
-+			no-map;
-+		};
-+
-+		/* mblock-29: MD memory usage 5. */
-+		md_usage5: md-usage@b1180000 {
-+			compatible = "mediatek,md_mem_usage";
-+			reg = <0x0 0xb1180000 0x0 0x2180000>;
-+			no-map;
-+		};
-+
-+		/* mblock-23: SCP. */
-+		scp_reserved: scp@b7e00000 {
-+			reg = <0x0 0xb7e00000 0x0 0x400000>;
-+			no-map;
-+		};
-+
-+		/* mblock-21: vpu_binary. */
-+		vpu_reserved: vpu@b82f0000 {
-+			reg = <0x0 0xb82f0000 0x0 0x1510000>;
-+			no-map;
-+		};
-+
-+		/* mblock-12: tee_log_reserved. */
-+		tee_log: tee-log@bfc00000 {
-+			reg = <0x0 0xbfc00000 0x0 0x20000>;
-+			no-map;
-+		};
-+
-+		/* mblock-9: atf_log_reserved. */
-+		atf_log: atf-log@bfe00000 {
-+			reg = <0x0 0xbfe00000 0x0 0x40000>;
-+			no-map;
-+		};
-+
-+		/* mblock-24: ccci_tag_mem. */
-+		ccci_tag: ccci-tag@bff60000 {
-+			compatible = "mediatek,ccci_tag_mem";
-+			reg = <0x0 0xbff60000 0x0 0x10000>;
-+			no-map;
-+		};
-+
-+		/* mblock-8: atf_ramdump_reserved. */
-+		atf_ramdump: atf-ramdump@bff70000 {
-+			reg = <0x0 0xbff70000 0x0 0x80000>;
-+			no-map;
-+		};
-+
-+		/* mblock-34: DPM reserved. */
-+		dpm_reserved: dpm@ffe60000 {
-+			reg = <0x0 0xffe60000 0x0 0x190000>;
-+			no-map;
-+		};
-+
-+		/* mblock-1/2: DRAM controller calibration regions. */
-+		dramc_rk0: dramc@bffff000 {
-+			reg = <0x0 0xbffff000 0x0 0x1000>;
-+			no-map;
-+		};
-+
-+		dramc_rk1: dramc@13ffff000 {
-+			reg = <0x1 0x3ffff000 0x0 0x1000>;
-+			no-map;
-+		};
++		/*
++		 * LK's reserved_memory_conflict_check() aborts the boot when a
++		 * DTB /reserved-memory child overlaps its own mblock_reserve-R
++		 * list (atf, aee_debug_kinfo, pstore, minirdump, PICACHU, TEE,
++		 * gz, MCUPM, SSPM, log_store, emi_mbist_buf, AP/MD SMEM,
++		 * md_mem_usage, DRDI, SCP, ADSP, vpu_binary, tee_log, atf_log,
++		 * ccci_tag, atf_ramdump, DPM and DRAMC RK0/RK1).  LK injects
++		 * all of those itself as mblock-<n>-<name> nodes after the
++		 * check, so they must not be declared here.  The stock base
++		 * DTB has none of them either.
++		 *
++		 * LK injects mblock-18-pstore with compatible
++		 * "mediatek,pstore", which mainline does not bind; pstore is
++		 * therefore configured through the ramoops.* bootargs in
++		 * /chosen instead.
++		 */
 +
 +		/*
 +		 * Stock allocates CONNSYS Wi-Fi and MCU EMI memory dynamically

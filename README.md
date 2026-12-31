@@ -4,8 +4,9 @@
 
 I am porting Cheip OS to my Xiaomi Redmi Note 9T (`cannong`, MediaTek MT6853T).
 This is my public work notebook: what I try, what the phone answers and what
-is still missing. The mainline kernel has not started on the phone yet; every
-attempt so far has stopped inside the bootloader (LK).
+is still missing. The mainline kernel already boots on the phone up to the
+initramfs shell (boot v8, 2026-12-31); display, Wi-Fi, USB network and Cheip OS
+itself are still pending.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - My fork: https://github.com/vicentolabs/cheip-os
@@ -40,10 +41,10 @@ evidence is in [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 |---|---|
 | Android baseline: stock ROM, Magisk/root, ADB, log capture, stock dump | **done and tested** on 2026-12-30 |
 | Mainline build | kernel `7.3.0` (`mt6853-mainline/linux` commit `43bc14ae`), config, DTS, initramfs and `boot` images built on host |
-| Tests in the `boot` partition | 7 images tried in the phone (v1 to v7); after each failed attempt I restored the stock `boot` backup |
-| What LK accepts now (v7) | reads the image, AVB passes, dtbo overlay passes, `/scp` and memory checks pass, `mblock_sanity_check:PASS` |
-| First mainline boot (console/pstore) | **pending**: LK hangs in `reserved_memory_conflict_check`; the mainline kernel has not printed anything yet |
-| Display, touch, GPU, USB, Cheip shell... | pending |
+| Tests in the `boot` partition | 8 images tried in the phone (v1 to v8); after each failed attempt I restored the stock `boot` backup |
+| v7 (last attempt stopped in LK) | AVB, dtbo overlay, `/scp` and memory checks pass, `mblock_sanity_check:PASS`; LK loops in `reserved_memory_conflict_check` |
+| Mainline boot (v8) | **boots the mainline kernel** `7.3.0-g8011896ca913-dirty` up to the `pecm30 # ` shell of the initramfs; console over the USB serial gadget (CDC ACM, COM13), `ramoops`/pstore registered through bootargs |
+| Rootfs, display, touch, GPU, Wi-Fi, USB network, Cheip shell... | pending |
 
 The log with one row per attempt is [experimentos.md](experimentos.md). In short:
 
@@ -52,7 +53,8 @@ The log with one row per attempt is [experimentos.md](experimentos.md). In short
 - v4: AVB footer and stock vbmeta added; AVB passes, but LK cannot create `/firmware` because the FDT has no free gap.
 - v5: gap and string relocation added; the dtbo overlay fails because the DTB has no `/__symbols__`.
 - v6: 62 stub nodes and `__symbols__` generated; the overlay passes and LK stops at `mt_boot.c:1120` because there is no `mediatek,scp` node.
-- v7: disabled `scp` stub and `zone-movable-cma-memory` node added; those checks pass, `mblock_sanity_check:PASS`, and LK loops forever at `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`. That is the next thing to fix.
+- v7: disabled `scp` stub and `zone-movable-cma-memory` node added; those checks pass, `mblock_sanity_check:PASS`, and LK loops forever at `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`.
+- v8: removed from the DTS every `/reserved-memory` node that LK injects (LK adds them itself as `mblock-<n>-<name>` after its check) and passes `ramoops.*` through bootargs. The phone enumerates a USB CDC ACM + ECM gadget, the initramfs shell answers on COM13 and the kernel log shows the 32 `mblock-*` nodes from LK, `ramoops`/pstore registered and UFS working. Wi-Fi still misses its firmware (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`).
 
 No `boot` image is distributed here. The captures, images and backups are
 local and ignored by git.
@@ -64,7 +66,7 @@ local and ignored by git.
 - [docs/BUCLE.md](docs/BUCLE.md): the loop Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): hardware sheet with evidence.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): driver matrix (stock 4.14 vs mt6853-mainline).
-- [experimentos.md](experimentos.md): attempts v1 to v7, root cause and evidence of each one.
+- [experimentos.md](experimentos.md): attempts v1 to v8, root cause and evidence of each one.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): folder for the cheip-os pull request.
 - [reportes/](reportes/): session notes (start with [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): documentation template for cannong, including what must not appear in this public repo.
@@ -81,7 +83,7 @@ of that commit has sha512
 ## Tools
 
 - Read-only, tested on the phone: `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <output.img>`: builds the boot image on host (DT table, dtbo stubs, AVB footer from a stock `boot.img`). Used for v1 to v7.
+- `bash tools/construir-boot.sh <output.img>`: builds the boot image on host (DT table, dtbo stubs, AVB footer from a stock `boot.img`). Used for v1 to v8.
 - `bash tools/probar-boot.sh <image.img> --si`: draft, not executed (writes to `boot`: only the captain and with approval).
 - `bash devices/xiaomi-cannong/build.sh`: reproduces the pinned kernel, initramfs and `boot-mainline.img` on host.
 

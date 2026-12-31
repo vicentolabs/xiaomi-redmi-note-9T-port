@@ -4,8 +4,8 @@
 
 أعمل على نقل Cheip OS إلى هاتفي Xiaomi Redmi Note 9T (`cannong`، MediaTek MT6853T).
 هذا هو دفتر عملي العام: ما أجرّبه، وما يجيب عليه الهاتف، وما لا يزال ناقصًا.
-نواة mainline لم تُقلع بعد على الهاتف؛ كل المحاولات توقفت حتى الآن داخل
-محمل الإقلاع (LK).
+نواة mainline أقلعت بالفعل على الهاتف حتى shell الخاص بـ initramfs (boot v8،
+2026-12-31)؛ الشاشة وWi-Fi وشبكة USB وCheip OS نفسه ما زالت قيد الانتظار.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - نسختي (fork): https://github.com/vicentolabs/cheip-os
@@ -40,10 +40,10 @@
 |---|---|
 | خط الأساس: ROM الرسمية، Magisk/root، ADB، التقاط السجلات، نسخة النظام الأصلي | **تم واختُبر** في 2026-12-30 |
 | بناء mainline | النواة `7.3.0` (`mt6853-mainline/linux` الإيداع `43bc14ae`)، الإعدادات، DTS، initramfs وصور `boot` مبنية على الحاسوب |
-| اختبارات قسم `boot` | جُرّبت 7 صور على الهاتف (v1 إلى v7)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
-| ما يقبله LK الآن (v7) | يقرأ الصورة، AVB يمر، overlay الخاص بـ dtbo يمر، فحوص `/scp` والذاكرة تمر، و`mblock_sanity_check:PASS` |
-| أول إقلاع لـ mainline (وحدة التحكم/pstore) | **قيد الانتظار**: LK يتوقف عند `reserved_memory_conflict_check`؛ نواة mainline لم تكتب شيئًا بعد |
-| الشاشة، اللمس، GPU، USB، واجهة Cheip... | قيد الانتظار |
+| اختبارات قسم `boot` | جُرّبت 8 صور على الهاتف (v1 إلى v8)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
+| v7 (آخر محاولة توقفت في LK) | AVB وoverlay الخاص بـ dtbo وفحوص `/scp` والذاكرة تمر، و`mblock_sanity_check:PASS`؛ LK يعلق في `reserved_memory_conflict_check` |
+| إقلاع mainline (v8) | **نواة mainline تُقلع** `7.3.0-g8011896ca913-dirty` حتى shell `pecm30 # ` في initramfs؛ وحدة التحكم عبر USB serial gadget (CDC ACM، COM13)، و`ramoops`/pstore مُسجَّل عبر bootargs |
+| rootfs، الشاشة، اللمس، GPU، Wi-Fi، شبكة USB، واجهة Cheip... | قيد الانتظار |
 
 السجل الذي يحتوي صفًا لكل محاولة هو [experimentos.md](experimentos.md). باختصار:
 
@@ -52,7 +52,8 @@
 - v4: أُضيف AVB footer وvbmeta الأصلي؛ AVB يمر، لكن LK لا يستطيع إنشاء `/firmware` لأن FDT لا يحتوي على فراغ حر.
 - v5: أُضيف الفراغ ونُقلت strings؛ يفشل overlay الخاص بـ dtbo لأن DTB لا يحتوي على `/__symbols__`.
 - v6: أُنشئت 62 عقدة stub و`__symbols__`؛ يمر overlay ويتوقف LK عند `mt_boot.c:1120` لعدم وجود عقدة `mediatek,scp`.
-- v7: أُضيف stub لـ `scp` بحالة معطلة وعقدة `zone-movable-cma-memory`؛ تمر هذه الفحوص و`mblock_sanity_check:PASS`، ثم يعلق LK في حلقة لا نهائية عند `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`. هذا هو ما يجب إصلاحه تاليًا.
+- v7: أُضيف stub لـ `scp` بحالة معطلة وعقدة `zone-movable-cma-memory`؛ تمر هذه الفحوص و`mblock_sanity_check:PASS`، ثم يعلق LK في حلقة لا نهائية عند `reserved_memory_conflict_check:1707 failed i:6 0:1:1:1`.
+- v8: أُزيلت من DTS كل عقد `/reserved-memory` التي يضيفها LK بنفسه (يضيفها كـ `mblock-<n>-<name>` بعد فحصه) وتمرير `ramoops.*` عبر bootargs. يُظهر الهاتف نفسه كـ USB CDC ACM + ECM gadget، ويستجيب shell الخاص بـ initramfs على COM13، ويُظهر سجل النواة 32 عقدة `mblock-*` من LK، وتسجيل `ramoops`/pstore، وعمل UFS. ما زال Wi-Fi ينقصه firmware (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`).
 
 لا تُنشر هنا أي صورة `boot`. اللقطات والصور والنسخ الاحتياطية محلية ويتجاهلها git.
 
@@ -63,7 +64,7 @@
 - [docs/BUCLE.md](docs/BUCLE.md): الحلقة Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): بطاقة العتاد مع الأدلة.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): مصفوفة المشغلات (الأصلي 4.14 مقابل mt6853-mainline).
-- [experimentos.md](experimentos.md): المحاولات v1 إلى v7، وسبب الفشل وأدلة كل منها.
+- [experimentos.md](experimentos.md): المحاولات v1 إلى v8، وسبب الفشل وأدلة كل منها.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): المجلد المخصص لطلب الدمج في cheip-os.
 - [reportes/](reportes/): سجلات الجلسات (ابدأ بـ [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): قالب التوثيق الخاص بـ cannong، بما فيه ما يجب ألا يظهر في هذا المستودع العام.
@@ -80,7 +81,7 @@
 ## الأدوات
 
 - للقراءة فقط، مجربة على الهاتف: `bash tools/estado.sh`، `bash tools/leer-pstore.sh`، `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v7.
+- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v8.
 - `bash tools/probar-boot.sh <imagen.img> --si`: مسودة، لم يُنفذ (يكتب في `boot`: فقط القبطان وبعد الموافقة).
 - `bash devices/xiaomi-cannong/build.sh`: يعيد بناء النواة المثبتة وinitramfs و`boot-mainline.img` على الحاسوب.
 
