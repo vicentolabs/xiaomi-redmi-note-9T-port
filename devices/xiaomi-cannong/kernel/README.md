@@ -1,6 +1,6 @@
 # Kernel de xiaomi-cannong
 
-Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs; drivers mainline del panel J22 y del backlight LM36273 enlazan, el panel responde DCS (`0x9c`) y `mediatek-drm` crea `fb0` (`mediatekdrmfb`) (boot v13, 2026-12-31); la pantalla fisica sale gris uniforme sin imagen y sin cambio visible de brillo; v14 corrige la temporizacion VDO no-DSC de MT6853 y v17 pone el bloque DSC0 en modo relay; v17 esta flasheado (kernel `#8`) y la pantalla sigue gris uniforme**. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap`, en v10 se confirma que el corte de polarizacion no era la unica causa, en v11-v13 se portan los drivers del panel J22 y del LM36273 y se prueba el modo video DSI.
+Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs; drivers mainline del panel J22 y del backlight LM36273 enlazan, el panel responde DCS (`0x9c`) y `mediatek-drm` crea `fb0` (`mediatekdrmfb`) (boot v13, 2026-12-31); v14 iguala la temporizacion VDO no-DSC de MT6853 al GPL; v17 probo el modo relay del DSC0 y salio gris uniforme (su parche 0006 quedo sustituido); v18 (flasheado, kernel `#9`) salta DSC0 y enlaza DITHER0 directamente con DSI0 para paneles sin DSC, y la pantalla fisica muestra la terminal/consola con fondo blanco**. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap`, en v10 se confirma que el corte de polarizacion no era la unica causa, en v11-v13 se portan los drivers del panel J22 y del LM36273 y se prueba el modo video DSI.
 
 ## Base fijada
 
@@ -47,7 +47,7 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
 - `&cam1` se deja deshabilitado y sin `port`: el dtsi apunta a labels de
   sensores que solo existen en `mt6853-pecm30.dts`.
 - Compilado con `dtc`/kbuild sin errores ni warnings: `mt6853-cannong.dtb`
-  vigente en v11-v13 (42578 bytes, sha256
+  vigente en v11-v18 (42578 bytes, sha256
   `924e6f5a70d91b373375b0d39e73f7ccfaa22684ed95b02aa960cf5c221cd53c`); en v10
   era de 42346 bytes (`dc81090f...`).
 - Estado v8 (2026-12-31): el kernel mainline arranca en el telefono
@@ -108,7 +108,7 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   cambio al pasar el brillo de 0 a 2047**. Capturas en
   `capturas/v11-serial/`, `v12-serial/` y `v13-serial/`; detalle en
   `experimentos.md`.
-- Estado v14 (2026-12-31, flasheado en v14-v17): parche
+- Estado v14 (2026-12-31, flasheado en v14-v18): parche
   `0005-drm-mediatek-mtk-dsi-mt6853-use-vendor-vdo-timing.patch`
   (sha256 `7b158cf230dd8d6182fa8ad3d49edbd492ae13920de5802854d7512add545e97`).
   Para MT6853 sin DSC usa la temporizacion VDO del GPL: HSA/HBP/HFP alineados
@@ -118,7 +118,8 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   `b88b8a3b1441e5cbb4092cee57496ab0e95bcf23673993cc06094fef0ebdad31`;
   `boot-v14.img` sha256
   `f419577bd09d7696aafd13ccf4eb74930f1681da4323a88034f6bd46d4502f7d`;
-  el capitan ve gris uniforme sin imagen.
+  el capitan ve gris uniforme sin imagen. La temporizacion sigue en v18
+  (`HSA=0x2C`, `HBP=0x38`, `HFP=0x14C`, `HSTX_CKL_WC=0x00010000`).
 - Estado v15 (2026-12-31): v14 (kernel `#7`) flasheada otra vez con herramientas
   I2C en el initramfs. `i2cget` lee el LM36273 (i2c7@0x11): `REV=0x05`,
   `BC1=0x60`, `BC2=0xcd`, `BL_ENABLE=0x17`, `BIAS_CONF1=0x9e`,
@@ -143,7 +144,27 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   Flasheado: `DSC_CON=0x00000030`, `DSC_SHADOW=0x40`,
   `DSI_INTSTA=0x80005790`, `dmesg` muestra `commit wait timed out` en DSI-1 y
   `sync_state() pending due to 14012000.dsc`; el capitan sigue viendo gris
-  uniforme sin imagen (`capturas/v17-dsc-relay/`).
+  uniforme sin imagen (`capturas/v17-dsc-relay/`). El parche 0006 de v17
+  quedo sustituido en v18 por la ruta directa DITHER0->DSI0.
+- Estado v18 (2027-01-01): parche nuevo
+  `0006-drm-mediatek-mt6853-route-non-dsc-panels-directly-dither-to-dsi.patch`
+  (145 lineas, sha256
+  `f9ffe31233abbd1812c2d5b6152d29dff2ec7cabc7e83d579b7244a59833715f`).
+  Para panel sin DSC en MT6853, `mtk_crtc_bypass_dsc()` en `mtk_crtc.c`
+  salta DSC0 en `hw_init`/`hw_fini` y enlaza DITHER0 directamente con
+  DSI0; `mt6853-mmsys.h` anade las rutas directas (DITHER0 -> bypass SPR0
+  -> DSI0: `0xf20=BIT(0)`, `0xf2c=0`, `0xf10=BIT(0)`, `0xf30=1`). PECM30
+  (con DSC) y MT8195 no cambian. `Image-v18.gz` sha256
+  `2010b41ddc0920121ede9410a29f49637dd1066355f36e7b01cf9e0f72bab3f7`
+  (18.427.322 B; kernel `#9 SMP PREEMPT Fri Jan 1 12:33:06 CET 2027`),
+  `boot-v18.img` sha256
+  `2290338792a8118e37f1c83cd6bdd5486cc59e1c19538033d7c4a64685fd3dbf`.
+  Flasheado: ruta directa activa (`f10=1 f20=1 f2c=0 f30=1`),
+  `DSC_CON=0x10` (solo BYPASS, sin EN ni RELAY), `DSI_INTSTA=0x80000790`
+  sin `BUFFER_UNDERRUN` ni `INP_UNFINISH`, `FRAME_DONE` vuelve a activarse
+  tras borrarlo, sin `commit wait timed out`; el capitan confirma que la
+  pantalla fisica muestra la terminal/consola con fondo blanco
+  (`capturas/v18-serial/`).
 
 ## Serie de parches (se numeran cuando existen: `0001-...patch`)
 
@@ -168,8 +189,15 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
    responde DCS; el panel fisico sigue gris uniforme.
 4. `0005-drm-mediatek-mtk-dsi-mt6853-use-vendor-vdo-timing.patch` - temporizacion
    VDO no-DSC de MT6853 como el GPL (v14, flasheado).
-5. `0006-drm-mediatek-mtk-dsc-use-relay-mode-when-mt6853-panel-has-no-dsc.patch` -
-   modo relay del DSC0 de MT6853 para panel sin DSC (v17, flasheado).
+5. `0006-drm-mediatek-mt6853-route-non-dsc-panels-directly-dither-to-dsi.patch` -
+   ruta directa DITHER0 -> DSI0 (bypass de SPR0) para paneles sin DSC en
+   MT6853: `mtk_crtc_bypass_dsc()` en `mtk_crtc.c` y rutas directas en
+   `mt6853-mmsys.h` (`0xf20=BIT(0)`, `0xf2c=0`, `0xf10=BIT(0)`, `0xf30=1`).
+   Probado en v18 (flasheado, kernel `#9`), la pantalla fisica muestra la
+   terminal/consola con fondo blanco (145 lineas, sha256
+   `f9ffe31233abbd1812c2d5b6152d29dff2ec7cabc7e83d579b7244a59833715f`);
+   sustituye al 0006 relay de v17 (ya no esta en la serie). PECM30 (con
+   DSC) y MT8195 no cambian.
 6. Tactil FTS en SPI4: el IC es FT8720M (chip id 0x8720/0x872b, firmware
    `focaltech_ts_fw_xinli3th.bin`, `event2`); `edt-ft5x06` no cubre ese modelo.
    Pendiente de adaptar en el telefono.

@@ -7,9 +7,10 @@ This is my public work notebook: what I try, what the phone answers and what
 is still missing. The mainline kernel already boots on the phone up to the
 initramfs shell. The J22 panel driver and the LM36273 backlight bind, the
 panel answers DCS and `mediatek-drm` creates `fb0` (boot v13, 2026-12-31).
-On v17 (flashed) the DSC0 block of MT6853 runs in relay mode as in the GPL,
-but the captain still sees a uniform gray screen with no image. Wi-Fi, USB
-network and Cheip OS itself are still pending.
+On v18 (flashed, kernel `#9`) MT6853 skips DSC0 and links DITHER0 directly to
+DSI0 for non-DSC panels: `FRAME_DONE` latches again, there is no `commit wait
+timed out`, and the captain sees the terminal/console with a white background
+on the physical screen. Wi-Fi, USB network and Cheip OS itself are still pending.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - My fork: https://github.com/vicentolabs/cheip-os
@@ -38,17 +39,17 @@ The dumps and vendor blobs live **outside the repository**, in
 `D:\Documentos\CheipOS\Xiaomi Redmi Note 9T\cannong-dump\`. The summary with
 evidence is in [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 
-## Status (2026-12-31)
+## Status (2027-01-01)
 
 | Step | State |
 |---|---|
 | Android baseline: stock ROM, Magisk/root, ADB, log capture, stock dump | **done and tested** on 2026-12-30 |
 | Mainline build | kernel `7.3.0` (`mt6853-mainline/linux` commit `43bc14ae`), config, DTS, initramfs and `boot` images built on host |
-| Tests in the `boot` partition | 17 images built and tried in the phone (v1 to v17); after each failed attempt I restored the stock `boot` backup |
+| Tests in the `boot` partition | 18 images built and tried in the phone (v1 to v18); after each failed attempt I restored the stock `boot` backup |
 | v7 (last attempt stopped in LK) | AVB, dtbo overlay, `/scp` and memory checks pass, `mblock_sanity_check:PASS`; LK loops in `reserved_memory_conflict_check` |
 | Mainline boot (v8) | **boots the mainline kernel** `7.3.0-g8011896ca913-dirty` up to the `pecm30 # ` shell of the initramfs; console over the USB serial gadget (CDC ACM, COM13), `ramoops`/pstore registered through bootargs |
-| Display (v17) | The J22 panel and LM36273 backlight drivers bind: `J22 prepare`, `J22 init sequence done, err=0`, DCS power mode `0x9c`; `mediatek-drm` creates `fb0` (`mediatekdrmfb`, 1080x2340, stride 4352) and `card1-DSI-1` is `connected`/`enabled`. v14 matched the MT6853 non-DSC VDO timing to the GPL; v15 and v16 read the LM36273 registers over I2C and tested `0x0c=0x26`; v17 (flashed, kernel `#8`) runs DSC0 in relay mode (`DSC_CON=0x30`, `DSC_EN=0`, `DSC_BYPASS` bit 4 still set). `fb0` white fill and brightness 0/2047 are accepted, but the captain still sees **uniform gray, no image** |
-| Rootfs, display, touch, GPU, Wi-Fi, USB network, Cheip shell... | pending |
+| Display (v18) | The J22 panel and LM36273 backlight drivers bind: `J22 prepare`, `J22 init sequence done, err=0`, DCS power mode `0x9c`; `mediatek-drm` creates `fb0` (`mediatekdrmfb`, 1080x2340, stride 4352) and `card1-DSI-1` is `connected`/`enabled`. v14 matched the MT6853 non-DSC VDO timing to the GPL; v15 and v16 read the LM36273 registers over I2C and tested `0x0c=0x26`; v17 (kernel `#8`) used DSC0 relay mode and stayed gray with `commit wait timed out`. v18 (flashed, kernel `#9`) skips DSC0 and links DITHER0 directly to DSI0 (bypassing SPR0): MMSYS `f10=1 f20=1 f2c=0 f30=1`, `DSC_CON=0x10` (BYPASS only), `DSI_INTSTA=0x80000790` without `BUFFER_UNDERRUN` or `INP_UNFINISH`, `FRAME_DONE` re-latches after clearing, and no `commit wait timed out`. With `fb0` filled white and brightness 2047, the captain sees **the terminal/console with a white background** on the physical screen |
+| Rootfs, touch, GPU, Wi-Fi, USB network, Cheip shell... | pending |
 
 The log with one row per attempt is [experimentos.md](experimentos.md). In short:
 
@@ -68,6 +69,7 @@ The log with one row per attempt is [experimentos.md](experimentos.md). In short
 - v15: reflash of v14 (kernel `#7`) with I2C tools in the initramfs. With `fb0` white, the captain sees uniform gray at brightness 2047, 0 and 2047 again. `i2cget` reads the LM36273 in i2c7@0x11: `REV=0x05`, `BC1=0x60`, `BC2=0xcd`, `BL_ENABLE=0x17`, `BIAS_CONF1=0x9e`, `BIAS_CONF2=0x11`, `VPOS/VNEG=0x1e`, `OPTION1=0x26`, `OPTION2=0x75`; brightness 2047 gives `BB_LSB/MSB=0x01/0xf3`, brightness 0 gives `0x00/0x00` and `BC2=0xcd`. That capture kept `fb0_blank=4`. Capture in `capturas/v15-lm36273/`, detail in `experimentos.md`.
 - v16: test of `0x0c=0x26` (`i2cset -f -y 7 0x11 0x0c 0x26 b`) on v14 at brightness 2047 and 0, with `fb0` white and `blank=0`. The register reads back `0x26` and the screen stays uniform gray at 2047, 0 and 2047 again. Android logs read in the same session show the same LM36273 values except `0x0c=0x26` and `BB_LSB/MSB=0x07/0xf0` at 2047. Capture in `capturas/v16-mainline-0c26/`, Android comparison in `experimentos.md`.
 - v17: new patch `0006-drm-mediatek-mtk-dsc-use-relay-mode-when-mt6853-panel-has-no-dsc.patch`: for `mt6853_dsc` without `dsc` (the J22 panel), `mtk_dsc_config()` writes only `DSC_RELAY` (bit 5) and `mtk_dsc_start()` does not write `DSC_EN`; the PECM30 path with DSC does not change. Flashed with fastboot (kernel `#8`): `DSC_CON=0x00000030`, `DSC_SHADOW=0x40`, `DSI_INTSTA=0x80005790` (busy, `BUFFER_UNDERRUN`, `INP_UNFINISH`), and `dmesg` now logs `commit wait timed out` on DSI-1 and `sync_state() pending due to 14012000.dsc`. `fb0` white fill and brightness 2047 are accepted, but the captain still sees **uniform gray, no image**. Capture in `capturas/v17-dsc-relay/`, detail in `experimentos.md`.
+- v18: new patch `0006-drm-mediatek-mt6853-route-non-dsc-panels-directly-dither-to-dsi.patch`, replacing the v17 relay patch (`mtk_ddp_comp.c` change reverted). For a panel without DSC on MT6853, `mtk_crtc_bypass_dsc()` in `mtk_crtc.c` skips DSC0 in `hw_init`/`hw_fini` and links DITHER0 directly to DSI0, with direct routes in `mt6853-mmsys.h` (DITHER0 -> bypass SPR0 -> DSI0: `0xf20=BIT(0)`, `0xf2c=0`, `0xf10=BIT(0)`, `0xf30=1`); PECM30 with DSC and MT8195 do not change. Flashed with fastboot (kernel `#9`): `DSC_CON=0x10`, `DSI_INTSTA=0x80000790`, `FRAME_DONE` re-latches after clearing, no `commit wait timed out`, and with `fb0` white at brightness 2047 the captain sees **the terminal/console with a white background** on the physical screen. Capture in `capturas/v18-serial/`, detail in `experimentos.md`.
 
 No `boot` image is distributed here. The captures, images and backups are
 local and ignored by git.
@@ -79,7 +81,7 @@ local and ignored by git.
 - [docs/BUCLE.md](docs/BUCLE.md): the loop Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): hardware sheet with evidence.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): driver matrix (stock 4.14 vs mt6853-mainline).
-- [experimentos.md](experimentos.md): attempts v1 to v17, root cause and evidence of each one.
+- [experimentos.md](experimentos.md): attempts v1 to v18, root cause and evidence of each one.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): folder for the cheip-os pull request.
 - [reportes/](reportes/): session notes (start with [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): documentation template for cannong, including what must not appear in this public repo.
@@ -96,7 +98,7 @@ of that commit has sha512
 ## Tools
 
 - Read-only, tested on the phone: `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <output.img>`: builds the boot image on host (DT table, dtbo stubs, AVB footer from a stock `boot.img`). Used for v1 to v17.
+- `bash tools/construir-boot.sh <output.img>`: builds the boot image on host (DT table, dtbo stubs, AVB footer from a stock `boot.img`). Used for v1 to v18.
 - `tools/captura-v14-serial.sh` and `tools/captura-lm36273-i2c.sh`: shell scripts pasted over COM13 for the v14 to v17 captures (fb0 white fill, brightness, DSI and LM36273 registers).
 - `bash tools/probar-boot.sh <image.img> --si`: draft, not executed (writes to `boot`: only the captain and with approval).
 - `bash devices/xiaomi-cannong/build.sh`: reproduces the pinned kernel, initramfs and `boot-mainline.img` on host.

@@ -7,9 +7,10 @@
 ещё не хватает. Основное ядро (mainline) уже загружается на телефоне до shell
 initramfs. Драйверы mainline для панели J22 и подсветки LM36273 привязываются,
 панель отвечает DCS, а `mediatek-drm` создаёт `fb0` (boot v13, 2026-12-31).
-На v17 (прошит) блок DSC0 в MT6853 работает в режиме relay, как в GPL, но
-капитан всё ещё видит однородный серый экран без изображения. Wi-Fi, USB-сеть
-и сам Cheip OS пока отсутствуют.
+На v18 (прошит, ядро `#9`) MT6853 пропускает DSC0 и соединяет DITHER0 напрямую
+с DSI0 для панелей без DSC: `FRAME_DONE` снова срабатывает, `commit wait
+timed out` нет, и капитан видит терминал/консоль на белом фоне на физическом
+экране. Wi-Fi, USB-сеть и сам Cheip OS пока отсутствуют.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - Мой форк: https://github.com/vicentolabs/cheip-os
@@ -38,17 +39,17 @@ initramfs. Драйверы mainline для панели J22 и подсветк
 `D:\Documentos\CheipOS\Xiaomi Redmi Note 9T\cannong-dump\`. Сводка с
 доказательствами - в [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 
-## Статус (2026-12-31)
+## Статус (2027-01-01)
 
 | Этап | Состояние |
 |---|---|
 | Базовая линия Android: стоковая ROM, Magisk/root, ADB, сбор логов, стоковый дамп | **сделано и проверено** 2026-12-30 |
 | Сборка mainline | ядро `7.3.0` (`mt6853-mainline/linux`, коммит `43bc14ae`), конфиг, DTS, initramfs и образы `boot` собраны на хосте |
-| Тесты раздела `boot` | 17 образов собрано и проверено на телефоне (v1-v17); после каждой неудачной попытки я восстанавливал резервную копию стокового `boot` |
+| Тесты раздела `boot` | 18 образов собрано и проверено на телефоне (v1-v18); после каждой неудачной попытки я восстанавливал резервную копию стокового `boot` |
 | v7 (последняя попытка, остановленная в LK) | AVB, overlay dtbo, проверки `/scp` и памяти проходят, `mblock_sanity_check:PASS`; LK застревает в `reserved_memory_conflict_check` |
 | Запуск mainline (v8) | **ядро mainline загружается** `7.3.0-g8011896ca913-dirty` до shell `pecm30 # ` initramfs; консоль через USB serial gadget (CDC ACM, COM13), `ramoops`/pstore зарегистрирован через bootargs |
-| Дисплей (v17) | Драйверы панели J22 и подсветки LM36273 привязываются: `J22 prepare`, `J22 init sequence done, err=0`, DCS power mode `0x9c`; `mediatek-drm` создаёт `fb0` (`mediatekdrmfb`, 1080x2340, stride 4352), `card1-DSI-1` в состоянии `connected`/`enabled`. v14 привёл non-DSC VDO timing MT6853 к GPL; v15 и v16 читали регистры LM36273 по I2C и проверили `0x0c=0x26`; v17 (прошит, ядро `#8`) переводит DSC0 в режим relay (`DSC_CON=0x30`, `DSC_EN=0`, бит 4 `DSC_BYPASS` всё ещё 1). Белая заливка `fb0` и яркость 0/2047 принимаются, но капитан всё ещё видит **однородный серый экран без изображения** |
-| rootfs, дисплей, сенсор, GPU, Wi-Fi, USB-сеть, shell Cheip... | ожидается |
+| Дисплей (v18) | Драйверы панели J22 и подсветки LM36273 привязываются: `J22 prepare`, `J22 init sequence done, err=0`, DCS power mode `0x9c`; `mediatek-drm` создаёт `fb0` (`mediatekdrmfb`, 1080x2340, stride 4352), `card1-DSI-1` в состоянии `connected`/`enabled`. v14 привёл non-DSC VDO timing MT6853 к GPL; v15 и v16 читали регистры LM36273 по I2C и проверили `0x0c=0x26`; v17 (ядро `#8`) использовал режим relay для DSC0, экран остался серым и появился `commit wait timed out`. v18 (прошит, ядро `#9`) пропускает DSC0 и соединяет DITHER0 напрямую с DSI0 (в обход SPR0): MMSYS `f10=1 f20=1 f2c=0 f30=1`, `DSC_CON=0x10` (только BYPASS), `DSI_INTSTA=0x80000790` без `BUFFER_UNDERRUN` и `INP_UNFINISH`, `FRAME_DONE` срабатывает снова после сброса, `commit wait timed out` нет. При белой заливке `fb0` и яркости 2047 капитан видит **терминал/консоль на белом фоне** на физическом экране |
+| rootfs, сенсор, GPU, Wi-Fi, USB-сеть, shell Cheip... | ожидается |
 
 Журнал, по одной строке на попытку, - [experimentos.md](experimentos.md). Коротко:
 
@@ -68,6 +69,7 @@ initramfs. Драйверы mainline для панели J22 и подсветк
 - v15: повторная прошивка v14 (ядро `#7`) с утилитами I2C в initramfs. При белом `fb0` капитан видит однородный серый при яркости 2047, 0 и снова 2047. `i2cget` читает LM36273 на i2c7@0x11: `REV=0x05`, `BC1=0x60`, `BC2=0xcd`, `BL_ENABLE=0x17`, `BIAS_CONF1=0x9e`, `BIAS_CONF2=0x11`, `VPOS/VNEG=0x1e`, `OPTION1=0x26`, `OPTION2=0x75`; яркость 2047 даёт `BB_LSB/MSB=0x01/0xf3`, яркость 0 даёт `0x00/0x00` и `BC2=0xcd`. В том захвате `fb0_blank=4`. Захват в `capturas/v15-lm36273/`, подробности в `experimentos.md`.
 - v16: проверка `0x0c=0x26` (`i2cset -f -y 7 0x11 0x0c 0x26 b`) на v14 при яркости 2047 и 0, с белым `fb0` и `blank=0`. Регистр читается обратно как `0x26`, экран остаётся однородным серым при 2047, 0 и снова 2047. Логи Android из той же сессии дают те же значения LM36273, кроме `0x0c=0x26` и `BB_LSB/MSB=0x07/0xf0` при 2047. Захват в `capturas/v16-mainline-0c26/`, сравнение с Android в `experimentos.md`.
 - v17: новый патч `0006-drm-mediatek-mtk-dsc-use-relay-mode-when-mt6853-panel-has-no-dsc.patch`: для `mt6853_dsc` без `dsc` (панель J22) `mtk_dsc_config()` пишет только `DSC_RELAY` (бит 5), а `mtk_dsc_start()` не пишет `DSC_EN`; путь PECM30 с DSC не меняется. Прошит через fastboot (ядро `#8`): `DSC_CON=0x00000030`, `DSC_SHADOW=0x40`, `DSI_INTSTA=0x80005790` (busy, `BUFFER_UNDERRUN`, `INP_UNFINISH`), `dmesg` теперь показывает `commit wait timed out` на DSI-1 и `sync_state() pending due to 14012000.dsc`. Белая заливка `fb0` и яркость 2047 принимаются, но капитан всё ещё видит **однородный серый экран без изображения**. Захват в `capturas/v17-dsc-relay/`, подробности в `experimentos.md`.
+- v18: новый патч `0006-drm-mediatek-mt6853-route-non-dsc-panels-directly-dither-to-dsi.patch`, заменяет relay-патч v17 (изменение в `mtk_ddp_comp.c` отменено). Для панели без DSC на MT6853 `mtk_crtc_bypass_dsc()` в `mtk_crtc.c` пропускает DSC0 в `hw_init`/`hw_fini` и соединяет DITHER0 напрямую с DSI0, а в `mt6853-mmsys.h` добавлены прямые маршруты (DITHER0 -> в обход SPR0 -> DSI0: `0xf20=BIT(0)`, `0xf2c=0`, `0xf10=BIT(0)`, `0xf30=1`); PECM30 с DSC и MT8195 не меняются. Прошит через fastboot (ядро `#9`): `DSC_CON=0x10`, `DSI_INTSTA=0x80000790`, `FRAME_DONE` срабатывает снова после сброса, `commit wait timed out` нет; при белой заливке `fb0` и яркости 2047 капитан видит **терминал/консоль на белом фоне** на физическом экране. Захват в `capturas/v18-serial/`, подробности в `experimentos.md`.
 
 Образы `boot` здесь не распространяются. Снимки, образы и резервные копии
 хранятся локально и игнорируются git.
@@ -79,7 +81,7 @@ initramfs. Драйверы mainline для панели J22 и подсветк
 - [docs/BUCLE.md](docs/BUCLE.md): цикл Android+Magisk -> сборка -> fastboot -> логи.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): карточка железа с доказательствами.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): матрица драйверов (стоковый 4.14 против mt6853-mainline).
-- [experimentos.md](experimentos.md): попытки v1-v17, причина отказа и доказательства каждой.
+- [experimentos.md](experimentos.md): попытки v1-v18, причина отказа и доказательства каждой.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): папка для pull request в cheip-os.
 - [reportes/](reportes/): записи о работе (начните с [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): шаблон документации cannong, включая то, чего не должно быть в этом открытом репозитории.
@@ -96,7 +98,7 @@ initramfs. Драйверы mainline для панели J22 и подсветк
 ## Инструменты
 
 - Только чтение, проверено на телефоне: `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: собирает образ boot на хосте (таблица DT, stub-узлы dtbo, AVB footer из стокового `boot.img`). Использовался для v1-v17.
+- `bash tools/construir-boot.sh <salida.img>`: собирает образ boot на хосте (таблица DT, stub-узлы dtbo, AVB footer из стокового `boot.img`). Использовался для v1-v18.
 - `tools/captura-v14-serial.sh` и `tools/captura-lm36273-i2c.sh`: скрипты shell, вставленные через COM13 для захватов v14-v17 (белая заливка fb0, яркость, регистры DSI и LM36273).
 - `bash tools/probar-boot.sh <imagen.img> --si`: черновик, не запускался (пишет в `boot`: только капитан и с одобрения).
 - `bash devices/xiaomi-cannong/build.sh`: воспроизводит закреплённое ядро, initramfs и `boot-mainline.img` на хосте.
