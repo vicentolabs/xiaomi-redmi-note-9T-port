@@ -5,10 +5,11 @@
 Estoy portando Cheip OS a mi Xiaomi Redmi Note 9T (`cannong`, MediaTek MT6853T).
 Este es mi cuaderno de trabajo publico: lo que pruebo, lo que responde el
 telefono y lo que sigue faltando. El kernel mainline ya arranca en el telefono
-hasta la shell del initramfs; `simpledrm` crea `fb0`/fbcon y la polarizacion del
-panel sigue activa (boot v10, 2026-12-31), pero la pantalla fisica sigue negra
-porque mainline no tiene driver del panel J22 ni de su backlight FT8720M; Wi-Fi,
-red USB y Cheip OS siguen pendientes.
+hasta la shell del initramfs. Los drivers mainline del panel J22 y del backlight
+LM36273 enlazan, el panel responde DCS y `mediatek-drm` crea `fb0` (boot v13,
+2026-12-31). En v17 (flasheado) el bloque DSC0 de MT6853 trabaja en modo relay como en el
+GPL, pero el capitan sigue viendo un gris uniforme sin imagen. Wi-Fi, red USB
+y Cheip OS siguen pendientes.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - Mi fork: https://github.com/vicentolabs/cheip-os
@@ -43,10 +44,10 @@ evidencia en [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 |---|---|
 | Linea base Android: ROM oficial, Magisk/root, ADB, captura de logs, volcado stock | **hecho y probado** el 2026-12-30 |
 | Build mainline | kernel `7.3.0` (`mt6853-mainline/linux` commit `43bc14ae`), config, DTS, initramfs e imagenes `boot` compilados en host |
-| Pruebas en la particion `boot` | 10 imagenes probadas en el telefono (v1 a v10); tras cada intento fallido restaure el respaldo de la `boot` stock |
+| Pruebas en la particion `boot` | 17 imagenes construidas y probadas en el telefono (v1 a v17); tras cada intento fallido restaure el respaldo de la `boot` stock |
 | v7 (ultimo intento parado en LK) | AVB, overlay del dtbo, chequeos de `/scp` y memoria pasan, `mblock_sanity_check:PASS`; LK se queda en bucle en `reserved_memory_conflict_check` |
 | Arranque mainline (v8) | **arranca el kernel mainline** `7.3.0-g8011896ca913-dirty` hasta la shell `pecm30 # ` del initramfs; consola por el gadget serie USB (CDC ACM, COM13), `ramoops`/pstore registrado por bootargs |
-| Pantalla (v10) | `simpledrm` enlaza sobre el framebuffer que reserva LK (`0x7be80000/0x1d80000`, `map non-reusable`), crea `fb0`/`fbcon` 135x146 y `/dev/dri/card0`; `regulator-always-on` mantiene `panel-bias-positive`/`panel-bias-negative` en `state=enabled` (comprobado a los 46 s y a los 4 min de uptime), pero la pantalla fisica esta totalmente negra y `/sys/class/backlight` esta vacio: mainline no tiene driver del panel `j22_43_03_0c,vdo` (`mediatek-drm` no enlaza `dsi@14013000`) ni driver de backlight |
+| Pantalla (v17) | Los drivers del panel J22 y del backlight LM36273 enlazan: `J22 prepare`, `J22 init sequence done, err=0`, DCS power mode `0x9c`; `mediatek-drm` crea `fb0` (`mediatekdrmfb`, 1080x2340, stride 4352) y `card1-DSI-1` queda `connected`/`enabled`. v14 igualo la temporizacion VDO no-DSC de MT6853 al GPL; v15 y v16 leyeron los registros del LM36273 por I2C y probaron `0x0c=0x26`; v17 (flasheado, kernel `#8`) pone el DSC0 en modo relay (`DSC_CON=0x30`, `DSC_EN=0`, el bit 4 `DSC_BYPASS` sigue a 1). El relleno blanco de `fb0` y el brillo 0/2047 se aceptan, pero el capitan sigue viendo **gris uniforme, sin imagen** |
 | Rootfs, pantalla, tactil, GPU, Wi-Fi, red USB, shell Cheip... | pendiente |
 
 El registro con una fila por intento es [experimentos.md](experimentos.md). En corto:
@@ -60,6 +61,13 @@ El registro con una fila por intento es [experimentos.md](experimentos.md). En c
 - v8: fuera de la DTS todos los nodos de `/reserved-memory` que inyecta LK (los anade el mismo como `mblock-<n>-<name>` tras su chequeo) y `ramoops.*` por bootargs. El telefono enumera un gadget USB CDC ACM + ECM, la shell del initramfs responde en COM13 y el log del kernel muestra los 32 nodos `mblock-*` de LK, `ramoops`/pstore registrado y UFS funcionando. Wi-Fi sigue sin firmware (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`).
 - v9: un solo cambio en `drivers/gpu/drm/sysfb/simpledrm.c`: si el framebuffer cae en `System RAM` (LK lo reserva `map non-reusable`, sin `no-map`, asi que esta en el mapeo lineal), usa `devm_memremap(..., MEMREMAP_WB)` + `iosys_map_set_vaddr` en vez de `devm_ioremap_wc`, que arm64 rechaza sobre RAM. `simpledrm` enlaza, `fb0`/`fbcon` (1080x2340, 135x146) y `/dev/dri/card0` existen; la pantalla fisica esta pendiente de confirmar porque a los 31,7 s el kernel apaga `panel-bias-positive`/`panel-bias-negative` (reguladores sin consumidor al no haber driver del panel J22).
 - v10: un solo cambio en la DTS: `regulator-always-on` en `panel_pos` (GPIO137, VSP) y `panel_neg` (GPIO138, VSN). Los dos reguladores de polarizacion siguen en `state=enabled` pasados los 31,7 s (donde v9 los apagaba) y al menos hasta los 4 min de uptime; `simpledrm`, `fb0` y `fbcon` funcionan igual que en v9 sin errores. La pantalla fisica sigue totalmente negra y `/sys/class/backlight` esta vacio: el corte de polarizacion no era la unica causa, porque mainline no tiene driver del panel J22 (`j22_43_03_0c,vdo`; `mediatek-drm` solo anuncia componentes y nunca enlaza `dsi@14013000`) ni driver del backlight FT8720M.
+- v11: primer port de los drivers del panel J22 y del LM36273. `lm36273-backlight 7-0011` enlaza (`LM36273 bias up, backlight at 2047/2047`), `mediatek-drm` enlaza el DSI y crea `fb0: mediatekdrmfb` 1080x2340; `card1-DSI-1` queda `connected`/`enabled`. Esa revision del driver no tenia trazas propias; el resultado fisico no consta.
+- v12: el driver J22 imprime `J22 prepare`, `J22 init sequence done, err=0` y DCS power mode `0x9c`; `DSI_TXRX_CTRL=0x0001007C` (DIS_EOT activado). `fb0`/DRM activos (`plane[37]` con fb de fbcon 1080x2340 pitch 4352, CRTC `active=1`), pero el IRQ del DSI sigue en 9 durante 2 s; los rellenos de fb y el brillo se aceptan. Resultado fisico no consta.
+- v13: unico cambio en el kernel frente a v12: `DSI_TXRX_CTRL=0x0001003C` (DIS_EOT borrado, EOT activado como el `MIPI_DSI_MODE_EOT_PACKET` del GPL). Mismo arranque, panel responde, `fb0` y DRM activos; el blanco en `/dev/fb0` y el brillo 2047 se aceptan, DRM `enabled connected`. El capitan ve gris uniforme, sin imagen y sin cambio de brillo.
+- v14: flasheado con fastboot (`product: cannong`); kernel `#7 SMP PREEMPT Thu Dec 31 17:30:25 CET 2026`. Parche nuevo `0005-drm-mediatek-mtk-dsi-mt6853-use-vendor-vdo-timing.patch`: para MT6853 sin DSC, los bytes horizontales se alinean a 4 sin restar los ciclos D-PHY y no se reescribe `DSI_HSTX_CKL_WC`, como el driver GPL de MT6853. La captura confirma `HSA_WC=0x2C`, `HBP_WC=0x38`, `HFP_WC=0x14C`, `HSTX_CKL_WC=0x00010000`; el relleno blanco de `fb0` y el brillo 0/2047 se aceptan, DRM `enabled connected`, bias `enabled`. El capitan sigue viendo **gris uniforme, sin imagen**. Captura en `capturas/v14-serial/`, detalle en `experimentos.md`.
+- v15: v14 (kernel `#7`) flasheada otra vez con herramientas I2C en el initramfs. Con `fb0` en blanco, el capitan ve gris uniforme con brillo 2047, 0 y 2047 otra vez. `i2cget` lee el LM36273 en i2c7@0x11: `REV=0x05`, `BC1=0x60`, `BC2=0xcd`, `BL_ENABLE=0x17`, `BIAS_CONF1=0x9e`, `BIAS_CONF2=0x11`, `VPOS/VNEG=0x1e`, `OPTION1=0x26`, `OPTION2=0x75`; con brillo 2047 da `BB_LSB/MSB=0x01/0xf3`, con brillo 0 da `0x00/0x00` y `BC2=0xcd`. En esa captura `fb0_blank=4`. Captura en `capturas/v15-lm36273/`, detalle en `experimentos.md`.
+- v16: prueba de `0x0c=0x26` (`i2cset -f -y 7 0x11 0x0c 0x26 b`) sobre v14 con brillo 2047 y 0, `fb0` en blanco y `blank=0`. El registro se lee de vuelta como `0x26` y la pantalla sigue gris uniforme en 2047, 0 y 2047 otra vez. Los logs de Android leidos en la misma sesion dan los mismos valores del LM36273 salvo `0x0c=0x26` y `BB_LSB/MSB=0x07/0xf0` en 2047. Captura en `capturas/v16-mainline-0c26/`, comparacion con Android en `experimentos.md`.
+- v17: parche nuevo `0006-drm-mediatek-mtk-dsc-use-relay-mode-when-mt6853-panel-has-no-dsc.patch`: para `mt6853_dsc` sin `dsc` (panel J22), `mtk_dsc_config()` escribe solo `DSC_RELAY` (bit 5) y `mtk_dsc_start()` no escribe `DSC_EN`; la rama de PECM30 con DSC no cambia. Flasheado con fastboot (kernel `#8`): `DSC_CON=0x00000030`, `DSC_SHADOW=0x40`, `DSI_INTSTA=0x80005790` (busy, `BUFFER_UNDERRUN`, `INP_UNFINISH`), y `dmesg` muestra ahora `commit wait timed out` en DSI-1 y `sync_state() pending due to 14012000.dsc`. El relleno blanco de `fb0` y el brillo 2047 se aceptan, pero el capitan sigue viendo **gris uniforme, sin imagen**. Captura en `capturas/v17-dsc-relay/`, detalle en `experimentos.md`.
 
 Aqui no se reparte ninguna imagen `boot`. Las capturas, imagenes y respaldos son
 locales y git los ignora.
@@ -71,7 +79,7 @@ locales y git los ignora.
 - [docs/BUCLE.md](docs/BUCLE.md): el bucle Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): ficha de hardware con evidencia.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): matriz de drivers (stock 4.14 frente a mt6853-mainline).
-- [experimentos.md](experimentos.md): intentos v1 a v10, causa raiz y evidencia de cada uno.
+- [experimentos.md](experimentos.md): intentos v1 a v17, causa raiz y evidencia de cada uno.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): carpeta destinada al PR de cheip-os.
 - [reportes/](reportes/): acta de cada sesion de trabajo (empezar por [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): plantilla de documentacion de cannong (incluye las normas de lo que no debe salir en este repo publico).
@@ -88,7 +96,8 @@ estan en [devices/xiaomi-cannong/kernel/README.md](devices/xiaomi-cannong/kernel
 ## Herramientas
 
 - Lectura (probadas en el telefono): `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: genera la imagen `boot` en host (tabla DT, stubs del dtbo, footer AVB de una `boot.img` stock). Usado para v1 a v10.
+- `bash tools/construir-boot.sh <salida.img>`: genera la imagen `boot` en host (tabla DT, stubs del dtbo, footer AVB de una `boot.img` stock). Usado para v1 a v17.
+- `tools/captura-v14-serial.sh` y `tools/captura-lm36273-i2c.sh`: scripts de shell pegados por COM13 para las capturas de v14 a v17 (relleno blanco de fb0, brillo y registros DSI y del LM36273).
 - `bash tools/probar-boot.sh <imagen.img> --si`: borrador, sin ejecutar (escribe en `boot`: solo el capitan y con visto bueno).
 - `bash devices/xiaomi-cannong/build.sh`: reproduce el kernel fijado, el initramfs y `boot-mainline.img` en host.
 
@@ -98,7 +107,7 @@ estan en [devices/xiaomi-cannong/kernel/README.md](devices/xiaomi-cannong/kernel
 |---|---|
 | `README*.md` | Este archivo en ingles, espanol, chino, ruso y arabe |
 | `devices/xiaomi-cannong/` | Carpeta destinada al PR de cheip-os |
-| `devices/xiaomi-cannong/kernel/` | DTS, config, parches `0001-...patch` y `0002-...patch` y notas del kernel |
+| `devices/xiaomi-cannong/kernel/` | DTS, config, parches `0001-...` a `0006-...` y notas del kernel |
 | `devices/xiaomi-cannong/build.sh` | Build reproducible en host |
 | `docs/` | Investigacion, plan, bucle, hardware y drivers |
 | `reportes/` | Actas de cada sesion |

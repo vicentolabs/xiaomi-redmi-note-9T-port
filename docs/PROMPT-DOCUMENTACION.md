@@ -25,7 +25,7 @@ Mantenedor: vicentolabs
    mano. Sigue https://github.com/blader/humanizer. Incluye Install solo con
    pasos que yo haya ejecutado, y marca los riesgos y el backup previo.
 5. Usa "-" y nunca el guion largo. Quita firmas tipo "Generated with ..." o
-   "freebuff" IA generate... etc.
+   notas de herramientas internas.
 6. El repo es publico: no nombres agentes de IA ni herramientas internas, no
    pegues prompts ni notas de coordinacion, y no crees ficheros de prompt para
    agentes (nada de `PROMPT-*.md` de apoyo). Escribe solo hechos del port,

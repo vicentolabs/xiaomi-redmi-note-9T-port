@@ -4,8 +4,8 @@
 
 我正在把 Cheip OS 移植到我的小米 Redmi Note 9T（`cannong`，MediaTek MT6853T）。
 这是公开的工作笔记：我尝试了什么、手机给出了什么回应、还缺什么。主线内核
-已经在手机上启动到 initramfs shell；`simpledrm` 创建了 `fb0`/fbcon，面板偏置稳压器保持开启（boot v10，2026-12-31），
-但物理屏幕仍然是黑的，因为 mainline 没有 J22 面板驱动和 FT8720M 背光驱动；Wi-Fi、USB 网络和 Cheip OS 本身仍待完成。
+已经在手机上启动到 initramfs shell。mainline 的 J22 面板和 LM36273 背光驱动已绑定，面板响应 DCS，`mediatek-drm` 创建了 `fb0`（boot v13，2026-12-31）。
+v17（已刷机）中 MT6853 的 DSC0 模块按 GPL 的方式工作在 relay 模式，但机长仍然看到均匀灰色屏幕，没有图像。Wi-Fi、USB 网络和 Cheip OS 本身仍待完成。
 
 - Cheip OS：https://github.com/cheipstudio-cmyk/cheip-os
 - 我的 fork：https://github.com/vicentolabs/cheip-os
@@ -40,10 +40,10 @@
 |---|---|
 | Android 基线：官方 ROM、Magisk/root、ADB、日志抓取、原厂转储 | **2026-12-30 完成并验证** |
 | 主线构建 | 内核 `7.3.0`（`mt6853-mainline/linux` 提交 `43bc14ae`）、配置、DTS、initramfs 和 `boot` 镜像均已在主机上编译 |
-| `boot` 分区测试 | 在手机上试了 10 个镜像（v1 到 v10）；每次失败后都恢复了原厂 `boot` 备份 |
+| `boot` 分区测试 | 共构建并在手机上试了 17 个镜像（v1 到 v17）；每次失败后都恢复了原厂 `boot` 备份 |
 | v7（最后一次停在 LK 的尝试） | AVB、dtbo overlay、`/scp` 和内存检查通过，`mblock_sanity_check:PASS`；LK 卡在 `reserved_memory_conflict_check` |
 | 主线启动（v8） | **主线内核已启动** `7.3.0-g8011896ca913-dirty`，直到 initramfs 的 `pecm30 # ` shell；控制台走 USB 串口 gadget（CDC ACM，COM13），`ramoops`/pstore 通过 bootargs 注册 |
-| 显示（v10） | `simpledrm` 绑定 LK 保留的 framebuffer（`0x7be80000/0x1d80000`，`map non-reusable`），创建 `fb0`/`fbcon` 135x146 和 `/dev/dri/card0`；`regulator-always-on` 让 `panel-bias-positive`/`panel-bias-negative` 保持 `state=enabled`（46 秒和 4 分钟 uptime 时都检查过），但物理屏幕仍然完全黑屏，`/sys/class/backlight` 为空：mainline 没有 `j22_43_03_0c,vdo` 面板驱动（`mediatek-drm` 不绑定 `dsi@14013000`），也没有背光驱动 |
+| 显示（v17） | J22 面板和 LM36273 背光驱动已绑定：`J22 prepare`、`J22 init sequence done, err=0`、DCS power mode `0x9c`；`mediatek-drm` 创建 `fb0`（`mediatekdrmfb`，1080x2340，stride 4352），`card1-DSI-1` 为 `connected`/`enabled`。v14 把 MT6853 非 DSC VDO 时序改成与 GPL 一致；v15 和 v16 通过 I2C 读取 LM36273 寄存器并测试了 `0x0c=0x26`；v17（已刷机，内核 `#8`）让 DSC0 工作在 relay 模式（`DSC_CON=0x30`，`DSC_EN=0`，`DSC_BYPASS` 第 4 位仍为 1）。`fb0` 白色填充和亮度 0/2047 都能接受，但机长仍然看到**均匀灰色，无图像** |
 | rootfs、显示、触摸、GPU、Wi-Fi、USB 网络、Cheip shell…… | 待完成 |
 
 每次尝试一行记录的日志是 [experimentos.md](experimentos.md)。简要来说：
@@ -57,6 +57,13 @@
 - v8：从 DTS 中删除了 LK 自己会注入的所有 `/reserved-memory` 节点（LK 在其检查之后以 `mblock-<n>-<name>` 添加它们），并通过 bootargs 传入 `ramoops.*`。手机枚举出 USB CDC ACM + ECM gadget，initramfs shell 在 COM13 上响应，内核日志显示 LK 的 32 个 `mblock-*` 节点、`ramoops`/pstore 已注册、UFS 正常工作。Wi-Fi 仍缺固件（`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`）。
 - v9：只改 `drivers/gpu/drm/sysfb/simpledrm.c` 一处：当 framebuffer 位于 `System RAM` 内（LK 以 `map non-reusable` 保留，没有 `no-map`，因此在线性映射中）时，用 `devm_memremap(..., MEMREMAP_WB)` + `iosys_map_set_vaddr` 代替 arm64 拒绝在 RAM 上使用的 `devm_ioremap_wc`。`simpledrm` 绑定成功，`fb0`/`fbcon`（1080x2340，135x146）和 `/dev/dri/card0` 存在；物理屏幕仍待确认，因为 31.7 秒时内核关闭 `panel-bias-positive`/`panel-bias-negative`（没有 J22 面板驱动，所以没有使用者）。
 - v10：DTS 中只改一处：给 `panel_pos`（GPIO137，VSP）和 `panel_neg`（GPIO138，VSN）加上 `regulator-always-on`。两个偏置稳压器在 31.7 秒（v9 关闭它们的时刻）之后仍保持 `state=enabled`，到 4 分钟 uptime 时依然如此；`simpledrm`、`fb0` 和 `fbcon` 与 v9 一样正常，没有错误。物理屏幕仍然完全黑屏，`/sys/class/backlight` 为空：偏置被关闭并不是唯一原因，因为 mainline 既没有 J22 面板（`j22_43_03_0c,vdo`；`mediatek-drm` 只打印 component match，从未绑定 `dsi@14013000`）的驱动，也没有 FT8720M 背光驱动。
+- v11：首次移植 J22 面板和 LM36273 背光驱动。`lm36273-backlight 7-0011` 绑定（`LM36273 bias up, backlight at 2047/2047`），`mediatek-drm` 绑定 DSI 并创建 `fb0: mediatekdrmfb` 1080x2340；`card1-DSI-1` 为 `connected`/`enabled`。该版驱动没有自己的日志；物理结果未记录。
+- v12：J22 驱动打印 `J22 prepare`、`J22 init sequence done, err=0` 和 DCS power mode `0x9c`；`DSI_TXRX_CTRL=0x0001007C`（DIS_EOT 置位）。`fb0`/DRM 已激活（`plane[37]` 使用 fbcon fb 1080x2340 pitch 4352，CRTC `active=1`），但 DSI IRQ 计数在 2 秒内仍为 9；fb 填充和亮度修改都能接受。物理结果未记录。
+- v13：相对 v12 唯一的内核改动：`DSI_TXRX_CTRL=0x0001003C`（清除 DIS_EOT，启用 EOT，与 GPL 的 `MIPI_DSI_MODE_EOT_PACKET` 一致）。启动过程相同，面板响应，`fb0` 和 DRM 激活；向 `/dev/fb0` 写入白色、亮度 2047 都能接受，DRM `enabled connected`。机长看到均匀灰色、无图像、亮度无变化。
+- v14：已通过 fastboot 刷机（`product: cannong`）；内核 `#7 SMP PREEMPT Thu Dec 31 17:30:25 CET 2026`。新补丁 `0005-drm-mediatek-mtk-dsi-mt6853-use-vendor-vdo-timing.patch`：MT6853 非 DSC 的水平字节按 4 对齐，不减去 D-PHY 周期，并且不改写 `DSI_HSTX_CKL_WC`，与 GPL MT6853 一致。抓取确认 `HSA_WC=0x2C`，`HBP_WC=0x38`，`HFP_WC=0x14C`，`HSTX_CKL_WC=0x00010000`；`fb0` 白色填充和亮度 0/2047 都能接受，DRM `enabled connected`，偏置 `enabled`。机长仍然看到**均匀灰色，无图像**。抓取在 `capturas/v14-serial/`，详情在 `experimentos.md`。
+- v15：再次刷入 v14（内核 `#7`），initramfs 里有 I2C 工具。`fb0` 为白色时，机长在亮度 2047、0 和再次 2047 时都看到均匀灰色。`i2cget` 读取 i2c7@0x11 上的 LM36273：`REV=0x05`、`BC1=0x60`、`BC2=0xcd`、`BL_ENABLE=0x17`、`BIAS_CONF1=0x9e`、`BIAS_CONF2=0x11`、`VPOS/VNEG=0x1e`、`OPTION1=0x26`、`OPTION2=0x75`；亮度 2047 时为 `BB_LSB/MSB=0x01/0xf3`，亮度 0 时为 `0x00/0x00`，`BC2=0xcd`。那次抓取时 `fb0_blank=4`。抓取在 `capturas/v15-lm36273/`，详情在 `experimentos.md`。
+- v16：在 v14 上测试 `0x0c=0x26`（`i2cset -f -y 7 0x11 0x0c 0x26 b`），亮度为 2047 和 0，`fb0` 为白色且 `blank=0`。寄存器读回 `0x26`，屏幕在 2047、0 和再次 2047 时仍是均匀灰色。同一次会话读取的 Android 日志给出的 LM36273 数值相同，只有 `0x0c=0x26` 和亮度 2047 时的 `BB_LSB/MSB=0x07/0xf0` 不同。抓取在 `capturas/v16-mainline-0c26/`，Android 对比在 `experimentos.md`。
+- v17：新补丁 `0006-drm-mediatek-mtk-dsc-use-relay-mode-when-mt6853-panel-has-no-dsc.patch`：对于没有 `dsc` 的 `mt6853_dsc`（J22 面板），`mtk_dsc_config()` 只写 `DSC_RELAY`（第 5 位），`mtk_dsc_start()` 不写 `DSC_EN`；PECM30 带 DSC 的路径不变。通过 fastboot 刷机（内核 `#8`）：`DSC_CON=0x00000030`，`DSC_SHADOW=0x40`，`DSI_INTSTA=0x80005790`（busy、`BUFFER_UNDERRUN`、`INP_UNFINISH`），`dmesg` 现在出现 DSI-1 的 `commit wait timed out` 和 `sync_state() pending due to 14012000.dsc`。`fb0` 白色填充和亮度 2047 都能接受，但机长仍然看到**均匀灰色，无图像**。抓取在 `capturas/v17-dsc-relay/`，详情在 `experimentos.md`。
 
 这里不发布任何 `boot` 镜像。抓取、镜像和备份都在本地，git 已忽略。
 
@@ -67,7 +74,7 @@
 - [docs/BUCLE.md](docs/BUCLE.md)：Android+Magisk -> 构建 -> fastboot -> 日志 的循环。
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md)：带证据的硬件表。
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md)：驱动矩阵（原厂 4.14 对比 mt6853-mainline）。
-- [experimentos.md](experimentos.md)：v1 到 v10 的尝试、根因和证据。
+- [experimentos.md](experimentos.md)：v1 到 v17 的尝试、根因和证据。
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/)：cheip-os pull request 用的文件夹。
 - [reportes/](reportes/)：每次工作的记录（先看 [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)）。
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md)：cannong 的文档模板，包括这个公开仓库里不能出现的内容。
@@ -84,7 +91,8 @@ tarball 的 sha512 是
 ## 工具
 
 - 只读，已在手机上验证：`bash tools/estado.sh`、`bash tools/leer-pstore.sh`、`bash tools/capturar-logs.sh`。
-- `bash tools/construir-boot.sh <salida.img>`：在主机上生成 boot 镜像（DT 表、dtbo stubs、来自原厂 `boot.img` 的 AVB footer）。用来生成 v1 到 v10。
+- `bash tools/construir-boot.sh <salida.img>`：在主机上生成 boot 镜像（DT 表、dtbo stubs、来自原厂 `boot.img` 的 AVB footer）。用来生成 v1 到 v17。
+- `tools/captura-v14-serial.sh` 和 `tools/captura-lm36273-i2c.sh`：通过 COM13 粘贴到 shell 的脚本，用于 v14 到 v17 的抓取（fb0 白色填充、亮度、DSI 和 LM36273 寄存器）。
 - `bash tools/probar-boot.sh <imagen.img> --si`：草稿，尚未执行（会写入 `boot`：只由机长在同意后执行）。
 - `bash devices/xiaomi-cannong/build.sh`：在主机上复现固定版本的内核、initramfs 和 `boot-mainline.img`。
 
@@ -94,7 +102,7 @@ tarball 的 sha512 是
 |---|---|
 | `README*.md` | 本文件的英文、西班牙文、中文、俄文和阿拉伯文版本 |
 | `devices/xiaomi-cannong/` | cheip-os pull request 用的文件夹 |
-| `devices/xiaomi-cannong/kernel/` | DTS、配置、补丁 `0001-...patch` 和 `0002-...patch` 以及内核说明 |
+| `devices/xiaomi-cannong/kernel/` | DTS、配置、补丁 `0001-...` 到 `0006-...` 以及内核说明 |
 | `devices/xiaomi-cannong/build.sh` | 可复现的主机构建 |
 | `docs/` | 调研、计划、循环、硬件和驱动说明 |
 | `reportes/` | 每次工作的记录 |

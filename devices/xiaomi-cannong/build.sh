@@ -4,7 +4,8 @@
 #   bash devices/xiaomi-cannong/build.sh [output dir, default out]
 #
 # Fetches the pinned mt6853-mainline/linux commit, checks its sha512, applies
-# the board DTS patch and the cannong config, builds the kernel, builds the
+# the board patches (DTS, simpledrm, J22 panel, LM36273 backlight) and the
+# cannong config, builds the kernel, builds the
 # initramfs from the pinned mt6853-mainline/initramfs commit, and packs
 # boot-mainline.img with tools/construir-boot.sh.
 #
@@ -46,7 +47,12 @@ tar -xzf "$TARBALL" -C "$KDIR" --strip-components=1
 
 # apply the board DTS patch
 (cd "$KDIR" && git init -q && git add -A && git -c user.email=build -c user.name=build commit -q -m base)
-git -C "$KDIR" apply "$HERE/kernel/0001-arm64-dts-mediatek-add-xiaomi-cannong.patch"
+for p in "$HERE"/kernel/0001-*.patch "$HERE"/kernel/0002-*.patch \
+         "$HERE"/kernel/0003-*.patch "$HERE"/kernel/0004-*.patch \
+         "$HERE"/kernel/0005-*.patch "$HERE"/kernel/0006-*.patch; do
+  [ -s "$p" ] || { echo "missing kernel patch: $p" >&2; exit 1; }
+  git -C "$KDIR" apply "$p"
+done
 
 echo "== initramfs source"
 IDIR="$WORK/initramfs"

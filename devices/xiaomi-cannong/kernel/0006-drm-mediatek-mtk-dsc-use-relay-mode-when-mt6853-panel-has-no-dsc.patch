@@ -1,0 +1,46 @@
+diff --git a/drivers/gpu/drm/mediatek/mtk_ddp_comp.c b/drivers/gpu/drm/mediatek/mtk_ddp_comp.c
+index 124fba00d..898452a3f 100644
+--- a/drivers/gpu/drm/mediatek/mtk_ddp_comp.c
++++ b/drivers/gpu/drm/mediatek/mtk_ddp_comp.c
+@@ -46,6 +46,7 @@
+ #define DSC_EN					BIT(0)
+ #define DSC_DUAL_INOUT				BIT(2)
+ #define DSC_BYPASS				BIT(4)
++#define DSC_RELAY				BIT(5)
+ #define DSC_UFOE_SEL				BIT(16)
+ 
+ #define DISP_REG_OD_EN				0x0000
+@@ -232,6 +233,17 @@ static void mtk_dsc_config(struct device *dev, unsigned int w,
+ 		return;
+ 	}
+ 
++	/*
++	 * MT6853 panel without DSC: pass pixels through the DSC block in
++	 * relay mode, as the vendor driver does.  Bypass/dual-inout/ufoe
++	 * with DSC_EN set leaves DSI without valid pixel data.
++	 */
++	if (priv->mt6853_dsc) {
++		mtk_ddp_write_mask(cmdq_pkt, DSC_RELAY, &priv->cmdq_reg, priv->regs,
++				   DISP_REG_DSC_CON, DSC_RELAY);
++		return;
++	}
++
+ 	/* dsc bypass mode */
+ 	mtk_ddp_write_mask(cmdq_pkt, DSC_BYPASS, &priv->cmdq_reg, priv->regs,
+ 			   DISP_REG_DSC_CON, DSC_BYPASS);
+@@ -250,9 +262,13 @@ static void mtk_dsc_start(struct device *dev)
+ 		mtk_ddp_write_mask(NULL, 0, &priv->cmdq_reg, priv->regs, 0x200, BIT(0) | BIT(1));
+ 		mtk_ddp_write_mask(NULL, BIT(14), &priv->cmdq_reg, priv->regs,
+ 				   DISP_REG_DSC_CON, GENMASK(15, 14));
++		mtk_ddp_write_mask(NULL, DSC_EN, &priv->cmdq_reg, priv->regs,
++				   DISP_REG_DSC_CON, DSC_EN);
++	} else if (!priv->mt6853_dsc) {
++		/* write with mask to reserve the value set in mtk_dsc_config */
++		mtk_ddp_write_mask(NULL, DSC_EN, &priv->cmdq_reg, priv->regs,
++				   DISP_REG_DSC_CON, DSC_EN);
+ 	}
+-	/* write with mask to reserve the value set in mtk_dsc_config */
+-	mtk_ddp_write_mask(NULL, DSC_EN, &priv->cmdq_reg, priv->regs, DISP_REG_DSC_CON, DSC_EN);
+ }
+ 
+ static void mtk_dsc_stop(struct device *dev)

@@ -12,10 +12,10 @@ index 4e2d220ac..58ce83732 100644
  DTC_FLAGS_mt7986a-bananapi-bpi-r3 := -@
 diff --git a/arch/arm64/boot/dts/mediatek/mt6853-cannong.dts b/arch/arm64/boot/dts/mediatek/mt6853-cannong.dts
 new file mode 100644
-index 000000000..0080d2f7c
+index 000000000..62da623c2
 --- /dev/null
 +++ b/arch/arm64/boot/dts/mediatek/mt6853-cannong.dts
-@@ -0,0 +1,841 @@
+@@ -0,0 +1,873 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Device Tree Source for Xiaomi Redmi Note 9T (cannong), MediaTek MT6853T.
@@ -156,20 +156,28 @@ index 000000000..0080d2f7c
 +		ranges;
 +
 +		/*
-+		 * LK's reserved_memory_conflict_check() aborts the boot when a
-+		 * DTB /reserved-memory child overlaps its own mblock_reserve-R
-+		 * list (atf, aee_debug_kinfo, pstore, minirdump, PICACHU, TEE,
-+		 * gz, MCUPM, SSPM, log_store, emi_mbist_buf, AP/MD SMEM,
-+		 * md_mem_usage, DRDI, SCP, ADSP, vpu_binary, tee_log, atf_log,
-+		 * ccci_tag, atf_ramdump, DPM and DRAMC RK0/RK1).  LK injects
-+		 * all of those itself as mblock-<n>-<name> nodes after the
-+		 * check, so they must not be declared here.  The stock base
-+		 * DTB has none of them either.
++		 * LK's reserved_memory_conflict_check() (stock LK, VA
++		 * 0x4c448290, line 1707) walks every /reserved-memory child and
++		 * aborts when its [start, start+size) range intersects any entry
++		 * of LK's mblock_reserve-R list (32 entries printed in
++		 * capturas/v7-misc/expdb.img: dramc-rk0/rk1, emi_mbist_buf,
++		 * gz, gz-log, log_store, atf-reserved, atf-ramdump-reserved,
++		 * atf-log-reserved, tee-secmem, SSPM, tee_log, tee_ree,
++		 * tee-reserved, MCUPM, PICACHU, aee_debug_kinfo, pstore,
++		 * minirdump, framebuffer, vpu_binary, SPM-reserved,
++		 * ccci_tag_mem, md_mem_usage x5, drdi_memory, ap_md_nc_smem,
++		 * ap_md_c_smem and DPM-reserved).
 +		 *
-+		 * LK injects mblock-18-pstore with compatible
-+		 * "mediatek,pstore", which mainline does not bind; pstore is
-+		 * therefore configured through the ramoops.* bootargs in
-+		 * /chosen instead.
++		 * In v7 the first child, atf@4ce00000 [0x4ce00000,0x4d000000),
++		 * matched mblock_reserve-R[6] atf-reserved with the same range:
++		 * "reserved_memory_conflict_check:1707 failed i:6 0:1:1:1".
++		 * LK injects all of those regions itself as mblock-<n>-<name>
++		 * after the check, so they must not be declared here.  The stock
++		 * base DTB has none of them either.
++		 *
++		 * LK's mblock-18-pstore uses compatible "mediatek,pstore",
++		 * which mainline does not bind; pstore is therefore configured
++		 * through the ramoops.* bootargs in /chosen instead.
 +		 */
 +
 +		/*
@@ -308,6 +316,17 @@ index 000000000..0080d2f7c
 +			pinmux = <(MTK_PIN_NO(138) | 0)>;
 +			drive-strength = <10>;
 +			output-high;
++		};
++	};
++
++	/* Stock i2c7 (LM36273 panel bias at 0x11): SCL GPIO111, SDA GPIO112. */
++	i2c7_pins: i2c7-pins {
++		pins {
++			pinmux = <(MTK_PIN_NO(111) | 1)>,
++				 <(MTK_PIN_NO(112) | 1)>;
++			input-enable;
++			input-schmitt-enable;
++			bias-pull-up;
 +		};
 +	};
 +
@@ -691,6 +710,19 @@ index 000000000..0080d2f7c
 +				regulator-max-microvolt = <3600000>;
 +			};
 +		};
++	};
++};
++
++/* Stock i2c7: LM36273 backlight and panel bias at address 0x11. */
++&i2c7 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c7_pins>;
++	clock-frequency = <400000>;
++	status = "okay";
++
++	i2c_lcd_bias: i2c_lcd_bias@11 {
++		compatible = "mediatek,i2c_lcd_bias";
++		reg = <0x11>;
 +	};
 +};
 +

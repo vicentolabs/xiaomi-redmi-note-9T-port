@@ -4,10 +4,11 @@
 
 أعمل على نقل Cheip OS إلى هاتفي Xiaomi Redmi Note 9T (`cannong`، MediaTek MT6853T).
 هذا هو دفتر عملي العام: ما أجرّبه، وما يجيب عليه الهاتف، وما لا يزال ناقصًا.
-نواة mainline أقلعت بالفعل على الهاتف حتى shell الخاص بـ initramfs؛ و`simpledrm`
-ينشئ `fb0`/fbcon ويبقى انحياز اللوحة مفعّلًا (boot v10، 2026-12-31)، لكن الشاشة
-الفعلية ما زالت سوداء لأن mainline لا يملك مشغّل لوحة J22 ولا مشغّل الإضاءة الخلفية
-FT8720M؛ وWi-Fi وشبكة USB وCheip OS نفسه ما زالت قيد الانتظار.
+نواة mainline أقلعت بالفعل على الهاتف حتى shell الخاص بـ initramfs. مشغّلا mainline
+للوحة J22 والإضاءة الخلفية LM36273 يرتبطان، واللوحة تجيب على DCS، و`mediatek-drm`
+ينشئ `fb0` (boot v13، 2026-12-31). في v17 (المُثبَّت) تعمل كتلة DSC0 في MT6853 في وضع relay كما في GPL، لكن
+القبطان لا يزال يرى شاشة رمادية موحّدة بلا صورة. وWi-Fi وشبكة USB وCheip OS
+نفسه ما زالت قيد الانتظار.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - نسختي (fork): https://github.com/vicentolabs/cheip-os
@@ -42,10 +43,10 @@ FT8720M؛ وWi-Fi وشبكة USB وCheip OS نفسه ما زالت قيد الا
 |---|---|
 | خط الأساس: ROM الرسمية، Magisk/root، ADB، التقاط السجلات، نسخة النظام الأصلي | **تم واختُبر** في 2026-12-30 |
 | بناء mainline | النواة `7.3.0` (`mt6853-mainline/linux` الإيداع `43bc14ae`)، الإعدادات، DTS، initramfs وصور `boot` مبنية على الحاسوب |
-| اختبارات قسم `boot` | جُرّبت 10 صور على الهاتف (v1 إلى v10)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
+| اختبارات قسم `boot` | بُنيت 17 صورة وجُرّبت على الهاتف (v1 إلى v17)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
 | v7 (آخر محاولة توقفت في LK) | AVB وoverlay الخاص بـ dtbo وفحوص `/scp` والذاكرة تمر، و`mblock_sanity_check:PASS`؛ LK يعلق في `reserved_memory_conflict_check` |
 | إقلاع mainline (v8) | **نواة mainline تُقلع** `7.3.0-g8011896ca913-dirty` حتى shell `pecm30 # ` في initramfs؛ وحدة التحكم عبر USB serial gadget (CDC ACM، COM13)، و`ramoops`/pstore مُسجَّل عبر bootargs |
-| الشاشة (v10) | `simpledrm` يرتبط بـ framebuffer الذي يحجزه LK (`0x7be80000/0x1d80000`، `map non-reusable`) وينشئ `fb0`/`fbcon` 135x146 و`/dev/dri/card0`؛ يُبقي `regulator-always-on` كلا `panel-bias-positive`/`panel-bias-negative` في `state=enabled` (تم الفحص عند 46 ثانية وعند 4 دقائق من uptime)، لكن الشاشة الفعلية سوداء تمامًا و`/sys/class/backlight` فارغ: لا يوجد في mainline مشغّل لوحة `j22_43_03_0c,vdo` (`mediatek-drm` لا يربط `dsi@14013000`) ولا مشغّل إضاءة خلفية |
+| الشاشة (v17) | يرتبط مشغّلا لوحة J22 والإضاءة الخلفية LM36273: `J22 prepare` و`J22 init sequence done, err=0` وDCS power mode `0x9c`؛ وينشئ `mediatek-drm` الـ `fb0` (`mediatekdrmfb`، 1080x2340، stride 4352)، و`card1-DSI-1` في حالة `connected`/`enabled`. في v14 طابق توقيت VDO غير DSC في MT6853 نسخة GPL؛ وقرأ v15 وv16 سجلات LM36273 عبر I2C واختبرا `0x0c=0x26`؛ وv17 (مُثبَّت، النواة `#8`) يجعل DSC0 يعمل في وضع relay (`DSC_CON=0x30`، `DSC_EN=0`، والبت 4 `DSC_BYPASS` ما زال 1). تُقبل تعبئة `fb0` بالأبيض والسطوع 0/2047، لكن القبطان لا يزال يرى **رماديًا موحّدًا بلا صورة** |
 | rootfs، الشاشة، اللمس، GPU، Wi-Fi، شبكة USB، واجهة Cheip... | قيد الانتظار |
 
 السجل الذي يحتوي صفًا لكل محاولة هو [experimentos.md](experimentos.md). باختصار:
@@ -59,6 +60,13 @@ FT8720M؛ وWi-Fi وشبكة USB وCheip OS نفسه ما زالت قيد الا
 - v8: أُزيلت من DTS كل عقد `/reserved-memory` التي يضيفها LK بنفسه (يضيفها كـ `mblock-<n>-<name>` بعد فحصه) وتمرير `ramoops.*` عبر bootargs. يُظهر الهاتف نفسه كـ USB CDC ACM + ECM gadget، ويستجيب shell الخاص بـ initramfs على COM13، ويُظهر سجل النواة 32 عقدة `mblock-*` من LK، وتسجيل `ramoops`/pstore، وعمل UFS. ما زال Wi-Fi ينقصه firmware (`mediatek/mt6853/soc2_0_ram_mcu_3c_1_hdr.bin`).
 - v9: تغيير واحد في `drivers/gpu/drm/sysfb/simpledrm.c`: إذا كان framebuffer داخل `System RAM` (يحجزه LK بـ `map non-reusable` بدون `no-map`، فهو ضمن الخريطة الخطية)، يُستخدم `devm_memremap(..., MEMREMAP_WB)` + `iosys_map_set_vaddr` بدل `devm_ioremap_wc` الذي يرفضه arm64 على RAM. يرتبط `simpledrm` وتظهر `fb0`/`fbcon` (1080x2340، 135x146) و`/dev/dri/card0`؛ الشاشة الفعلية بانتظار التأكيد لأن النواة عند 31.7 ثانية تعطّل `panel-bias-positive`/`panel-bias-negative` (منظّمان بلا مستخدم لعدم وجود مشغّل لوحة J22).
 - v10: تغيير واحد في DTS: `regulator-always-on` على `panel_pos` (GPIO137، VSP) و`panel_neg` (GPIO138، VSN). يبقى منظّما الانحياز في `state=enabled` بعد 31.7 ثانية (حيث كان v9 يعطّلهما) وحتى 4 دقائق من uptime على الأقل؛ و`simpledrm` و`fb0` و`fbcon` تعمل كما في v9 بدون أخطاء. الشاشة الفعلية ما زالت سوداء تمامًا و`/sys/class/backlight` فارغ: قطع الانحياز لم يكن السبب الوحيد، لأن mainline لا يملك مشغّل لوحة J22 (`j22_43_03_0c,vdo`؛ `mediatek-drm` يطبع component match فقط ولا يربط `dsi@14013000` أبدًا) ولا مشغّل إضاءة خلفية FT8720M.
+- v11: أول نقل لمشغّلي لوحة J22 والإضاءة الخلفية LM36273. يرتبط `lm36273-backlight 7-0011` (`LM36273 bias up, backlight at 2047/2047`)، ويربط `mediatek-drm` الـ DSI وينشئ `fb0: mediatekdrmfb` 1080x2340؛ و`card1-DSI-1` في حالة `connected`/`enabled`. لم يكن لهذه النسخة من المشغّل سجلات خاصة؛ النتيجة الفعلية غير مسجلة.
+- v12: مشغّل J22 يطبع `J22 prepare` و`J22 init sequence done, err=0` وDCS power mode `0x9c`؛ و`DSI_TXRX_CTRL=0x0001007C` (DIS_EOT مفعّل). الـ `fb0`/DRM نشطان (`plane[37]` مع fbcon fb 1080x2340 pitch 4352، وCRTC `active=1`)، لكن عدّاد IRQ الخاص بـ DSI يبقى 9 خلال ثانيتين؛ تعبئة fb وتغيير السطوع مقبولان. النتيجة الفعلية غير مسجلة.
+- v13: التغيير الوحيد في النواة مقابل v12: `DSI_TXRX_CTRL=0x0001003C` (إزالة DIS_EOT، وتفعيل EOT كما في `MIPI_DSI_MODE_EOT_PACKET` في GPL). نفس الإقلاع، اللوحة تجيب، و`fb0` وDRM نشطان؛ تعبئة `/dev/fb0` بالأبيض وسطوع 2047 مقبولان، وDRM `enabled connected`. يرى القبطان رماديًا موحّدًا بلا صورة ودون تغيّر في السطوع.
+- v14: مُثبَّت عبر fastboot (`product: cannong`)؛ النواة `#7 SMP PREEMPT Thu Dec 31 17:30:25 CET 2026`. رقعة جديدة `0005-drm-mediatek-mtk-dsi-mt6853-use-vendor-vdo-timing.patch`: في MT6853 بدون DSC تُحاذى بايتات HSA/HBP/HFP إلى 4 بايت دون طرح دورات D-PHY ولا يُعاد كتابة `DSI_HSTX_CKL_WC`، كما في GPL MT6853. يؤكد الالتقاط `HSA_WC=0x2C`، `HBP_WC=0x38`، `HFP_WC=0x14C`، `HSTX_CKL_WC=0x00010000`؛ تُقبل تعبئة `fb0` بالأبيض والسطوع 0/2047، وDRM `enabled connected`، والانحياز `enabled`. القبطان لا يزال يرى **رماديًا موحّدًا بلا صورة**. الالتقاط في `capturas/v14-serial/`، والتفاصيل في `experimentos.md`.
+- v15: إعادة تثبيت v14 (النواة `#7`) مع أدوات I2C في initramfs. مع `fb0` بالأبيض يرى القبطان رماديًا موحّدًا عند السطوع 2047 و0 و2047 مرة أخرى. يقرأ `i2cget` شريحة LM36273 على i2c7@0x11: `REV=0x05`، `BC1=0x60`، `BC2=0xcd`، `BL_ENABLE=0x17`، `BIAS_CONF1=0x9e`، `BIAS_CONF2=0x11`، `VPOS/VNEG=0x1e`، `OPTION1=0x26`، `OPTION2=0x75`؛ عند السطوع 2047 يعطي `BB_LSB/MSB=0x01/0xf3`، وعند السطوع 0 يعطي `0x00/0x00` و`BC2=0xcd`. في ذلك الالتقاط بقي `fb0_blank=4`. الالتقاط في `capturas/v15-lm36273/`، والتفاصيل في `experimentos.md`.
+- v16: اختبار `0x0c=0x26` (`i2cset -f -y 7 0x11 0x0c 0x26 b`) على v14 عند السطوع 2047 و0، مع `fb0` بالأبيض و`blank=0`. يُقرأ السجل مرة أخرى `0x26` وتبقى الشاشة رمادية موحّدة عند 2047 و0 و2047 مرة أخرى. سجلات Android المقروءة في الجلسة نفسها تعطي قيم LM36273 نفسها إلا `0x0c=0x26` و`BB_LSB/MSB=0x07/0xf0` عند 2047. الالتقاط في `capturas/v16-mainline-0c26/`، والمقارنة مع Android في `experimentos.md`.
+- v17: رقعة جديدة `0006-drm-mediatek-mtk-dsc-use-relay-mode-when-mt6853-panel-has-no-dsc.patch`: في `mt6853_dsc` بدون `dsc` (لوحة J22) يكتب `mtk_dsc_config()` فقط `DSC_RELAY` (البت 5) ولا يكتب `mtk_dsc_start()` قيمة `DSC_EN`؛ ومسار PECM30 مع DSC لا يتغير. مُثبَّت عبر fastboot (النواة `#8`): `DSC_CON=0x00000030`، `DSC_SHADOW=0x40`، `DSI_INTSTA=0x80005790` (busy و`BUFFER_UNDERRUN` و`INP_UNFINISH`)، ويظهر الآن في `dmesg` `commit wait timed out` على DSI-1 و`sync_state() pending due to 14012000.dsc`. تُقبل تعبئة `fb0` بالأبيض والسطوع 2047، لكن القبطان لا يزال يرى **رماديًا موحّدًا بلا صورة**. الالتقاط في `capturas/v17-dsc-relay/`، والتفاصيل في `experimentos.md`.
 
 لا تُنشر هنا أي صورة `boot`. اللقطات والصور والنسخ الاحتياطية محلية ويتجاهلها git.
 
@@ -69,7 +77,7 @@ FT8720M؛ وWi-Fi وشبكة USB وCheip OS نفسه ما زالت قيد الا
 - [docs/BUCLE.md](docs/BUCLE.md): الحلقة Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): بطاقة العتاد مع الأدلة.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): مصفوفة المشغلات (الأصلي 4.14 مقابل mt6853-mainline).
-- [experimentos.md](experimentos.md): المحاولات v1 إلى v10، وسبب الفشل وأدلة كل منها.
+- [experimentos.md](experimentos.md): المحاولات v1 إلى v17، وسبب الفشل وأدلة كل منها.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): المجلد المخصص لطلب الدمج في cheip-os.
 - [reportes/](reportes/): سجلات الجلسات (ابدأ بـ [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): قالب التوثيق الخاص بـ cannong، بما فيه ما يجب ألا يظهر في هذا المستودع العام.
@@ -86,7 +94,8 @@ FT8720M؛ وWi-Fi وشبكة USB وCheip OS نفسه ما زالت قيد الا
 ## الأدوات
 
 - للقراءة فقط، مجربة على الهاتف: `bash tools/estado.sh`، `bash tools/leer-pstore.sh`، `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v10.
+- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v17.
+- `tools/captura-v14-serial.sh` و`tools/captura-lm36273-i2c.sh`: سكربتات shell تُلصق عبر COM13 لالتقاطات v14 إلى v17 (تعبئة fb0 بالأبيض، السطوع، وسجلات DSI وLM36273).
 - `bash tools/probar-boot.sh <imagen.img> --si`: مسودة، لم يُنفذ (يكتب في `boot`: فقط القبطان وبعد الموافقة).
 - `bash devices/xiaomi-cannong/build.sh`: يعيد بناء النواة المثبتة وinitramfs و`boot-mainline.img` على الحاسوب.
 
@@ -96,7 +105,7 @@ FT8720M؛ وWi-Fi وشبكة USB وCheip OS نفسه ما زالت قيد الا
 |---|---|
 | `README*.md` | هذا الملف بالإنجليزية والإسبانية والصينية والروسية والعربية |
 | `devices/xiaomi-cannong/` | المجلد المخصص لطلب الدمج في cheip-os |
-| `devices/xiaomi-cannong/kernel/` | DTS والإعدادات والرقعتان `0001-...patch` و`0002-...patch` وملاحظات النواة |
+| `devices/xiaomi-cannong/kernel/` | DTS والإعدادات والرقعات `0001-...` إلى `0006-...` وملاحظات النواة |
 | `devices/xiaomi-cannong/build.sh` | بناء قابل للتكرار على الحاسوب |
 | `docs/` | البحث، الخطة، الحلقة، العتاد والمشغلات |
 | `reportes/` | سجلات الجلسات |

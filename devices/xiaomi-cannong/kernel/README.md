@@ -1,6 +1,6 @@
 # Kernel de xiaomi-cannong
 
-Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs, `simpledrm` crea `fb0`/`fbcon` y la polarizacion del panel aguanta (boot v10, 2026-12-31), pero la pantalla fisica sigue negra porque no hay driver del panel J22 ni del backlight FT8720M**. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap` y en v10 se confirma que el corte de polarizacion no era la unica causa.
+Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs; drivers mainline del panel J22 y del backlight LM36273 enlazan, el panel responde DCS (`0x9c`) y `mediatek-drm` crea `fb0` (`mediatekdrmfb`) (boot v13, 2026-12-31); la pantalla fisica sale gris uniforme sin imagen y sin cambio visible de brillo; v14 corrige la temporizacion VDO no-DSC de MT6853 y v17 pone el bloque DSC0 en modo relay; v17 esta flasheado (kernel `#8`) y la pantalla sigue gris uniforme**. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap`, en v10 se confirma que el corte de polarizacion no era la unica causa, en v11-v13 se portan los drivers del panel J22 y del LM36273 y se prueba el modo video DSI.
 
 ## Base fijada
 
@@ -17,7 +17,9 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   Cambios sobre PECM30:
   - `CONFIG_TOUCHSCREEN_EDT_FT5X06=y` (tactil FocalTech por SPI; antes `=m`).
   - `CONFIG_DRM_PANEL_BOE_NT36672C` deshabilitado (panel BOE de PECM30; el
-    panel de cannong es J22 y todavia no tiene driver).
+    panel de cannong es J22).
+  - `CONFIG_DRM_PANEL_J22_43_03_0C_VDO=y` y `CONFIG_BACKLIGHT_LM36273=y`
+    (drivers portados en v11-v13).
   - `CONFIG_DRM_SIMPLEDRM=y` y `CONFIG_INPUT_MATRIXKMAP=y`.
   - Ya venian de PECM30: `SPI_MT65XX=y`, `KEYBOARD_MT6779=y`,
     `KEYBOARD_MTK_PMIC=y`, `MFD_MT6360=y`, `CHARGER_MT6360=y`,
@@ -45,8 +47,9 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
 - `&cam1` se deja deshabilitado y sin `port`: el dtsi apunta a labels de
   sensores que solo existen en `mt6853-pecm30.dts`.
 - Compilado con `dtc`/kbuild sin errores ni warnings: `mt6853-cannong.dtb`
-  (42346 bytes, sha256
-  `dc81090f6d505d3da1b2514b2c365f5aaff47d6df17b4acde3b6ebd1546f9af9`).
+  vigente en v11-v13 (42578 bytes, sha256
+  `924e6f5a70d91b373375b0d39e73f7ccfaa22684ed95b02aa960cf5c221cd53c`); en v10
+  era de 42346 bytes (`dc81090f...`).
 - Estado v8 (2026-12-31): el kernel mainline arranca en el telefono
   (`7.3.0-g8011896ca913-dirty`, consola `pecm30 # ` en COM13) hasta la shell
   del initramfs. La DTS deja en `/reserved-memory` solo
@@ -84,8 +87,63 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   `simpledrm`, `fb0` y `fbcon` igual que en v9. La pantalla fisica sigue negra
   del todo y `/sys/class/backlight` esta vacio: `mediatek-drm` solo anuncia
   component matches (incluido `/soc/dsi@14013000`) y no enlaza el panel
-  `j22_43_03_0c,vdo`; hace falta el driver del panel J22 y el backlight
+  `j22_43_03_0c,vdo`;   hace falta el driver del panel J22 y el backlight
   FT8720M.
+- Estado v11 (2026-12-31): primer port del panel J22 y del LM36273 con la
+  DTS/config actuales (DTB `924e6f5a...`). `lm36273-backlight 7-0011` enlaza
+  (`LM36273 bias up, backlight at 2047/2047`), `mediatek-drm` enlaza
+  `14013000.dsi` y crea `fb0: mediatekdrmfb` 1080x2340; el conector
+  `card1-DSI-1` queda `connected`/`enabled` con modo 1080x2340. Esa revision
+  del driver J22 no tenia trazas propias; no consta resultado fisico.
+- Estado v12 (2026-12-31): el driver J22 imprime `J22 prepare`, `J22 init
+  sequence done, err=0` y `J22 DCS power mode 0x9c`; `DSI_TXRX_CTRL` queda en
+  `0x0001007C` (bit 6 `DIS_EOT` activado). `fb0`/DRM activos (`plane[37]` con
+  fb de fbcon 1080x2340 pitch 4352, CRTC `active=1`), pero el IRQ 210 de
+  `14013000.dsi` no sube en 2 s; los rellenos de `/dev/fb0` y el brillo se
+  aceptan. No consta resultado fisico.
+- Estado v13 (2026-12-31): unico cambio en el kernel frente a v12:
+  `DSI_TXRX_CTRL` pasa a `0x0001003C` (se quita `DIS_EOT`; EOT activado, como
+  `MIPI_DSI_MODE_EOT_PACKET` del GPL). Mismo arranque, panel responde, `fb0` y
+  DRM activos; el capitan reporta **gris uniforme, sin texto ni imagen, y sin
+  cambio al pasar el brillo de 0 a 2047**. Capturas en
+  `capturas/v11-serial/`, `v12-serial/` y `v13-serial/`; detalle en
+  `experimentos.md`.
+- Estado v14 (2026-12-31, flasheado en v14-v17): parche
+  `0005-drm-mediatek-mtk-dsi-mt6853-use-vendor-vdo-timing.patch`
+  (sha256 `7b158cf230dd8d6182fa8ad3d49edbd492ae13920de5802854d7512add545e97`).
+  Para MT6853 sin DSC usa la temporizacion VDO del GPL: HSA/HBP/HFP alineados
+  a 4 bytes sin restar los ciclos D-PHY (`HSA=0x2C`, `HBP=0x38`, `HFP=0x14C`)
+  y no reescribe `DSI_HSTX_CKL_WC`. PECM30 usa DSC y no pasa por esa ruta.
+  `Image-v14.gz` sha256
+  `b88b8a3b1441e5cbb4092cee57496ab0e95bcf23673993cc06094fef0ebdad31`;
+  `boot-v14.img` sha256
+  `f419577bd09d7696aafd13ccf4eb74930f1681da4323a88034f6bd46d4502f7d`;
+  el capitan ve gris uniforme sin imagen.
+- Estado v15 (2026-12-31): v14 (kernel `#7`) flasheada otra vez con herramientas
+  I2C en el initramfs. `i2cget` lee el LM36273 (i2c7@0x11): `REV=0x05`,
+  `BC1=0x60`, `BC2=0xcd`, `BL_ENABLE=0x17`, `BIAS_CONF1=0x9e`,
+  `BIAS_CONF2=0x11`, `VPOS/VNEG=0x1e`, `OPTION1=0x26`, `OPTION2=0x75`; con
+  brillo 2047 da `BB_LSB/MSB=0x01/0xf3`, con brillo 0 da `0x00/0x00` y
+  `BC2=0xcd`. La pantalla sigue gris uniforme con brillo 2047, 0 y 2047 otra
+  vez (`capturas/v15-lm36273/`).
+- Estado v16 (2026-12-31): prueba de `0x0c=0x26` (`i2cset -f -y 7 0x11 0x0c
+  0x26 b`) sobre v14 con brillo 2047 y 0, `fb0` en blanco y `blank=0`. El
+  registro se lee de vuelta como `0x26` y la pantalla sigue gris uniforme.
+  Los logs de Android dan los mismos valores del LM36273 salvo `0x0c=0x26` y
+  `BB_LSB/MSB=0x07/0xf0` en 2047 (`capturas/v16-mainline-0c26/`).
+- Estado v17 (2026-12-31): parche
+  `0006-drm-mediatek-mtk-dsc-use-relay-mode-when-mt6853-panel-has-no-dsc.patch`
+  (sha256 `150255c78040c812f8243f01f35282e580366f20c64cc2fc8c54006d3770ad4a`).
+  Para `mt6853_dsc` sin `dsc` (panel J22), `mtk_dsc_config()` escribe solo
+  `DSC_RELAY` (bit 5) y `mtk_dsc_start()` no escribe `DSC_EN`; la rama de
+  PECM30 con DSC no cambia. `Image-v17.gz` sha256
+  `cbe85ce345528634364ebdbc952705ba2a51c73fd0ec09431e1635c78cc6718a` (kernel
+  `#8 SMP PREEMPT Thu Dec 31 19:49:23 CET 2026`), `boot-v17.img` sha256
+  `10dd479dffa284a478e9d1cec06149a0dfbfe42925b696842816f213034948a5`.
+  Flasheado: `DSC_CON=0x00000030`, `DSC_SHADOW=0x40`,
+  `DSI_INTSTA=0x80005790`, `dmesg` muestra `commit wait timed out` en DSI-1 y
+  `sync_state() pending due to 14012000.dsc`; el capitan sigue viendo gris
+  uniforme sin imagen (`capturas/v17-dsc-relay/`).
 
 ## Serie de parches (se numeran cuando existen: `0001-...patch`)
 
@@ -101,14 +159,21 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
    `d28825366843722c17fc0dc9c0194747bbea8a91617b8132d9da8be39023f78e`; hace
    falta en el arbol antes de compilar el kernel de v9 en adelante, o el
    warning de `ioremap` y el probe -12 vuelven).
-3. Panel J22: driver y secuencias on/off, backlight (pendiente; confirmar
-   FT8720M en el kernel GPL de Xiaomi; LK usa `dsi_vdo_j22_43_03_0c_lcm_drv`
-   y el backlight de `ft8720`). v10 ya probo `regulator-always-on` en
-   `panel_pos`/`panel_neg`: la polarizacion aguanta pero la pantalla sigue
-   negra; siguiente cambio, driver del panel J22 y backlight FT8720M.
-4. Tactil FTS en SPI4: probar `edt-ft5x06` con `focaltech,ft8719` (pendiente en
-   telefono).
-5. Wi-Fi MT6631 / BT connac1x, audio MT6359, Panfrost, sensores (ver
+3. Panel J22 y backlight: `0003-drm-panel-add-j22-43-03-0c-vdo-panel-driver.patch`
+   (driver J22 con reset GPIO86, init DCS y modo 1080x2340, portado de
+   `panel_j22_43_03_0c_vdo.c` del GPL) y
+   `0004-backlight-add-lm36273-lcd-bias-and-backlight-driver.patch` (LM36273
+   en i2c7@0x11, bias VPOS/VNEG y backlight 0..2047, portado de
+   `leds-lm36273.c`/`.h` del GPL). Probados en v11-v13: enlazan y el panel
+   responde DCS; el panel fisico sigue gris uniforme.
+4. `0005-drm-mediatek-mtk-dsi-mt6853-use-vendor-vdo-timing.patch` - temporizacion
+   VDO no-DSC de MT6853 como el GPL (v14, flasheado).
+5. `0006-drm-mediatek-mtk-dsc-use-relay-mode-when-mt6853-panel-has-no-dsc.patch` -
+   modo relay del DSC0 de MT6853 para panel sin DSC (v17, flasheado).
+6. Tactil FTS en SPI4: el IC es FT8720M (chip id 0x8720/0x872b, firmware
+   `focaltech_ts_fw_xinli3th.bin`, `event2`); `edt-ft5x06` no cubre ese modelo.
+   Pendiente de adaptar en el telefono.
+7. Wi-Fi MT6631 / BT connac1x, audio MT6359, Panfrost, sensores (ver
    `docs/DRIVERS-cannong.md`).
 
 ## Como reproducir (WSL Ubuntu 24.04)
