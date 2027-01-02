@@ -7,7 +7,7 @@
 نواة mainline أقلعت بالفعل على الهاتف حتى shell الخاص بـ initramfs. مشغّلا mainline
 للوحة J22 والإضاءة الخلفية LM36273 يرتبطان، واللوحة تجيب على DCS، و`mediatek-drm`
 ينشئ `fb0` (boot v13، 2026-12-31). في v18 (المُثبَّت، النواة `#9`) تتجاوز MT6853 كتلة DSC0 وتربط DITHER0 مباشرةً بـ DSI0 للوحات التي لا تستخدم DSC: `FRAME_DONE` يعود للظهور، ولا يوجد `commit wait timed out`، ويرى القبطان الطرفية/وحدة التحكم بخلفية بيضاء على الشاشة الفيزيائية. وWi-Fi وشبكة USB وCheip OS
-نفسه ما زالت قيد الانتظار.
+نفسه ما زالت قيد الانتظار. في v20 (2027-01-02) يحمّل مشغّل اللمس FocalTech FT8720M (الرقعة `0007`) الملف `focaltech_ft8720m.fw` من initramfs، فيبدأ البرنامج الثابت (chip id 0x87) وتصل أحداث اللمس عبر `/dev/input/event3`.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - نسختي (fork): https://github.com/vicentolabs/cheip-os
@@ -36,17 +36,18 @@
 `D:\Documentos\CheipOS\Xiaomi Redmi Note 9T\cannong-dump\`. الملخص مع الأدلة في
 [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 
-## الحالة (2027-01-01)
+## الحالة (2027-01-02)
 
 | المرحلة | الحالة |
 |---|---|
 | خط الأساس: ROM الرسمية، Magisk/root، ADB، التقاط السجلات، نسخة النظام الأصلي | **تم واختُبر** في 2026-12-30 |
 | بناء mainline | النواة `7.3.0` (`mt6853-mainline/linux` الإيداع `43bc14ae`)، الإعدادات، DTS، initramfs وصور `boot` مبنية على الحاسوب |
-| اختبارات قسم `boot` | بُنيت 18 صورة وجُرّبت على الهاتف (v1 إلى v18)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
+| اختبارات قسم `boot` | بُنيت 20 صورة وجُرّبت على الهاتف (v1 إلى v20)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
 | v7 (آخر محاولة توقفت في LK) | AVB وoverlay الخاص بـ dtbo وفحوص `/scp` والذاكرة تمر، و`mblock_sanity_check:PASS`؛ LK يعلق في `reserved_memory_conflict_check` |
 | إقلاع mainline (v8) | **نواة mainline تُقلع** `7.3.0-g8011896ca913-dirty` حتى shell `pecm30 # ` في initramfs؛ وحدة التحكم عبر USB serial gadget (CDC ACM، COM13)، و`ramoops`/pstore مُسجَّل عبر bootargs |
 | الشاشة (v18) | يرتبط مشغّلا لوحة J22 والإضاءة الخلفية LM36273: `J22 prepare` و`J22 init sequence done, err=0` وDCS power mode `0x9c`؛ وينشئ `mediatek-drm` الـ `fb0` (`mediatekdrmfb`، 1080x2340، stride 4352)، و`card1-DSI-1` في حالة `connected`/`enabled`. في v14 طابق توقيت VDO غير DSC في MT6853 نسخة GPL؛ وقرأ v15 وv16 سجلات LM36273 عبر I2C واختبرا `0x0c=0x26`؛ وv17 (النواة `#8`) استخدم وضع relay لـ DSC0 فبقي الرمادي مع `commit wait timed out`. وv18 (مُثبَّت، النواة `#9`) يتجاوز DSC0 ويربط DITHER0 مباشرةً بـ DSI0 (تجاوز SPR0): MMSYS `f10=1 f20=1 f2c=0 f30=1`، و`DSC_CON=0x10` (BYPASS فقط)، و`DSI_INTSTA=0x80000790` بدون `BUFFER_UNDERRUN` أو `INP_UNFINISH`، ويعود `FRAME_DONE` للظهور بعد مسحه، ولا يوجد `commit wait timed out`. مع تعبئة `fb0` بالأبيض والسطوع 2047 يرى القبطان **الطرفية/وحدة التحكم بخلفية بيضاء** على الشاشة الفيزيائية |
-| rootfs، اللمس، GPU، Wi-Fi، شبكة USB، واجهة Cheip... | قيد الانتظار |
+| اللمس (v20) | مشغّل FocalTech FT8720M عبر SPI (الرقعة `0007`، أُضيف إلى البناء في v19) يرتبط وينشئ `fts_ts` في `/dev/input/event3`؛ في v19 يردّ ROM bootloader (`0x87 0x20`)، لكن بدون برنامج ثابت يكون chip id هو `0xef` ولا توجد أحداث. في v20 يحمل initramfs الملف `lib/firmware/focaltech_ft8720m.fw` (180.224 B، نسخة من `focaltech_ts_fw_xinli3th.bin`، خارج المستودع): `fw loaded: 180224 bytes`، pram 63996، dram 4904، ECC OK، `firmware started, chip id 87`، `fw task done`؛ وعند اللمس والتمرير تصل الأحداث عبر `/dev/input/event3` (`EV_ABS` 0x2f slot، 0x35 X، 0x36 Y، 0x39 tracking id، 0x30 touch major؛ `EV_KEY` 0x14a BTN_TOUCH). الالتقاطات في `capturas/v20-tactil/` |
+| rootfs، GPU، Wi-Fi، شبكة USB، واجهة Cheip... | قيد الانتظار |
 
 السجل الذي يحتوي صفًا لكل محاولة هو [experimentos.md](experimentos.md). باختصار:
 
@@ -67,6 +68,8 @@
 - v16: اختبار `0x0c=0x26` (`i2cset -f -y 7 0x11 0x0c 0x26 b`) على v14 عند السطوع 2047 و0، مع `fb0` بالأبيض و`blank=0`. يُقرأ السجل مرة أخرى `0x26` وتبقى الشاشة رمادية موحّدة عند 2047 و0 و2047 مرة أخرى. سجلات Android المقروءة في الجلسة نفسها تعطي قيم LM36273 نفسها إلا `0x0c=0x26` و`BB_LSB/MSB=0x07/0xf0` عند 2047. الالتقاط في `capturas/v16-mainline-0c26/`، والمقارنة مع Android في `experimentos.md`.
 - v17: رقعة جديدة `0006-drm-mediatek-mtk-dsc-use-relay-mode-when-mt6853-panel-has-no-dsc.patch`: في `mt6853_dsc` بدون `dsc` (لوحة J22) يكتب `mtk_dsc_config()` فقط `DSC_RELAY` (البت 5) ولا يكتب `mtk_dsc_start()` قيمة `DSC_EN`؛ ومسار PECM30 مع DSC لا يتغير. مُثبَّت عبر fastboot (النواة `#8`): `DSC_CON=0x00000030`، `DSC_SHADOW=0x40`، `DSI_INTSTA=0x80005790` (busy و`BUFFER_UNDERRUN` و`INP_UNFINISH`)، ويظهر الآن في `dmesg` `commit wait timed out` على DSI-1 و`sync_state() pending due to 14012000.dsc`. تُقبل تعبئة `fb0` بالأبيض والسطوع 2047، لكن القبطان لا يزال يرى **رماديًا موحّدًا بلا صورة**. الالتقاط في `capturas/v17-dsc-relay/`، والتفاصيل في `experimentos.md`.
 - v18: رقعة جديدة `0006-drm-mediatek-mt6853-route-non-dsc-panels-directly-dither-to-dsi.patch` تحل محل رقعة relay في v17 (أُلغي تغيير `mtk_ddp_comp.c`). للوحة بلا DSC على MT6853، تتجاوز `mtk_crtc_bypass_dsc()` في `mtk_crtc.c` الكتلة DSC0 في `hw_init`/`hw_fini` وتربط DITHER0 مباشرةً بـ DSI0، مع مسارات مباشرة في `mt6853-mmsys.h` (DITHER0 -> تجاوز SPR0 -> DSI0: `0xf20=BIT(0)`، `0xf2c=0`، `0xf10=BIT(0)`، `0xf30=1`)؛ وPECM30 مع DSC وMT8195 لا يتغيران. مُثبَّت عبر fastboot (النواة `#9`): `DSC_CON=0x10`، `DSI_INTSTA=0x80000790`، و`FRAME_DONE` يعود للظهور بعد مسحه، ولا يوجد `commit wait timed out`؛ مع تعبئة `fb0` بالأبيض والسطوع 2047 يرى القبطان **الطرفية/وحدة التحكم بخلفية بيضاء** على الشاشة الفيزيائية. الالتقاط في `capturas/v18-serial/`، والتفاصيل في `experimentos.md`.
+- v19: رقعة جديدة `0007-input-focaltech-add-ft8720m-spi-driver.patch` (مشغّل FocalTech FT8720M/FT8719 عبر SPI، يقرأ `focaltech_ft8720m.fw`، pram 63996 B وdram 4904 B)؛ `build.sh` يطبّق `0001` إلى `0007` ويضيف DTS توقيتات CS و`vdd-supply = <&mt6360_ldo2>` وLDO2 `VTP` 2.8 V always-on. مُثبَّت عبر fastboot (النواة `#10`): المشغّل يرتبط وينشئ `fts_ts` في `/dev/input/event3`، ويردّ ROM bootloader (`0x87 0x20`)، لكن بدون برنامج ثابت يكون chip id هو `0xef` ولا توجد أحداث. الالتقاط في `capturas/v19-tactil/`، والتفاصيل في `experimentos.md`.
+- v20: نفس النواة `#10` و`Image-v19.gz`؛ initramfs v20 مع `lib/firmware/focaltech_ft8720m.fw` (180.224 B، نسخة من `focaltech_ts_fw_xinli3th.bin`، خارج المستودع). مُثبَّت عبر fastboot: يُحمَّل البرنامج الثابت (`fw loaded: 180224 bytes`، pram 63996، dram 4904، ECC OK، `firmware started, chip id 87`، `fw task done`) وعند اللمس والتمرير تصل الأحداث عبر `/dev/input/event3`. الالتقاط في `capturas/v20-tactil/`، والتفاصيل في `reportes/2027-01-02-tactil.md`.
 
 لا تُنشر هنا أي صورة `boot`. اللقطات والصور والنسخ الاحتياطية محلية ويتجاهلها git.
 
@@ -77,7 +80,7 @@
 - [docs/BUCLE.md](docs/BUCLE.md): الحلقة Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): بطاقة العتاد مع الأدلة.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): مصفوفة المشغلات (الأصلي 4.14 مقابل mt6853-mainline).
-- [experimentos.md](experimentos.md): المحاولات v1 إلى v18، وسبب الفشل وأدلة كل منها.
+- [experimentos.md](experimentos.md): المحاولات v1 إلى v20، وسبب الفشل وأدلة كل منها.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): المجلد المخصص لطلب الدمج في cheip-os.
 - [reportes/](reportes/): سجلات الجلسات (ابدأ بـ [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): قالب التوثيق الخاص بـ cannong، بما فيه ما يجب ألا يظهر في هذا المستودع العام.
@@ -94,7 +97,7 @@
 ## الأدوات
 
 - للقراءة فقط، مجربة على الهاتف: `bash tools/estado.sh`، `bash tools/leer-pstore.sh`، `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v18.
+- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v20.
 - `tools/captura-v14-serial.sh` و`tools/captura-lm36273-i2c.sh`: سكربتات shell تُلصق عبر COM13 لالتقاطات v14 إلى v17 (تعبئة fb0 بالأبيض، السطوع، وسجلات DSI وLM36273).
 - `bash tools/probar-boot.sh <imagen.img> --si`: مسودة، لم يُنفذ (يكتب في `boot`: فقط القبطان وبعد الموافقة).
 - `bash devices/xiaomi-cannong/build.sh`: يعيد بناء النواة المثبتة وinitramfs و`boot-mainline.img` على الحاسوب.
@@ -105,7 +108,7 @@
 |---|---|
 | `README*.md` | هذا الملف بالإنجليزية والإسبانية والصينية والروسية والعربية |
 | `devices/xiaomi-cannong/` | المجلد المخصص لطلب الدمج في cheip-os |
-| `devices/xiaomi-cannong/kernel/` | DTS والإعدادات والرقعات `0001-...` إلى `0006-...` وملاحظات النواة |
+| `devices/xiaomi-cannong/kernel/` | DTS والإعدادات والرقعات `0001-...` إلى `0007-...` وملاحظات النواة |
 | `devices/xiaomi-cannong/build.sh` | بناء قابل للتكرار على الحاسوب |
 | `docs/` | البحث، الخطة، الحلقة، العتاد والمشغلات |
 | `reportes/` | سجلات الجلسات |

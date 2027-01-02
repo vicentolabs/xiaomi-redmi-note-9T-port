@@ -489,11 +489,11 @@
 };
 
 /*
- * Stock ts_focal is a FocalTech panel on SPI4 (touch_spi@0, 4 MHz):
- * IRQ GPIO14, reset GPIO15.  SPI4 pins confirmed against the GPL kernel:
- * GPIO12 (MISO), GPIO13 (MOSI), GPIO97 (CLK), GPIO98 (CS).  Mainline
- * edt-ft5x06 supports focaltech,ft8719; the exact J22 touch IC
- * (FT8719 / FT8720M) still needs confirmation.
+ * Stock ts_focal is a FocalTech FT8720M (boot id 0x87 0x20) on SPI4
+ * (touch_spi@0, 4 MHz): IRQ GPIO14, reset GPIO15, powered by the MT6360
+ * LDO2 rail "vtp" (2.8 V, stock regulator-always-on).  SPI4 pins confirmed
+ * against the GPL kernel: GPIO12 (MISO), GPIO13 (MOSI), GPIO97 (CLK),
+ * GPIO98 (CS).
  */
 &spi4 {
 	pinctrl-names = "default";
@@ -504,11 +504,21 @@
 		compatible = "focaltech,ft8719";
 		reg = <0>;
 		spi-max-frequency = <4000000>;
+		/*
+		 * Stock fts_mt_chip_conf: cs_idletime = 2, cs_setuptime and
+		 * cs_holdtime = cs_time (2 * sck_time = 28 SPI ticks at 4 MHz,
+		 * 109.2 MHz source).  mtk_spi_set_hw_cs_timing() converts ns to
+		 * ticks as (ns * 110) / 1000: 255 ns -> 28 ticks, 19 ns -> 2.
+		 */
+		spi-cs-setup-delay-ns = <255>;
+		spi-cs-hold-delay-ns = <255>;
+		spi-cs-inactive-delay-ns = <19>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&touch_irq_pins &touch_reset_pins>;
 		interrupt-parent = <&pio>;
 		interrupts = <14 IRQ_TYPE_EDGE_FALLING>;
 		reset-gpios = <&pio 15 GPIO_ACTIVE_LOW>;
+		vdd-supply = <&mt6360_ldo2>;
 		touchscreen-size-x = <1080>;
 		touchscreen-size-y = <2340>;
 		status = "okay";
@@ -673,10 +683,12 @@
 				regulator-max-microvolt = <3000000>;
 			};
 
-			ldo2 {
+			/* Stock ldo2 "vtp": touch panel VDD (2.8 V), always on. */
+			mt6360_ldo2: ldo2 {
 				regulator-name = "VTP";
 				regulator-min-microvolt = <2800000>;
 				regulator-max-microvolt = <2800000>;
+				regulator-always-on;
 			};
 
 			ldo3 {

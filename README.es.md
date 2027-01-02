@@ -10,7 +10,7 @@ LM36273 enlazan, el panel responde DCS y `mediatek-drm` crea `fb0` (boot v13,
 2026-12-31). En v18 (flasheado, kernel `#9`) MT6853 salta DSC0 y enlaza DITHER0
 directamente con DSI0 para paneles sin DSC: `FRAME_DONE` se vuelve a activar,
 no hay `commit wait timed out` y el capitan ve la terminal/consola con fondo
-blanco en la pantalla fisica. Wi-Fi, red USB y Cheip OS siguen pendientes.
+blanco en la pantalla fisica. En v20 (2027-01-02) el driver tactil FocalTech FT8720M (parche `0007`) carga `focaltech_ft8720m.fw` desde el initramfs, arranca el firmware (chip id 0x87) y llegan eventos de toque por `/dev/input/event3`. Wi-Fi, red USB y Cheip OS siguen pendientes.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - Mi fork: https://github.com/vicentolabs/cheip-os
@@ -39,17 +39,18 @@ Los volcados y blobs del vendedor viven **fuera del repo**, en
 `D:\Documentos\CheipOS\Xiaomi Redmi Note 9T\cannong-dump\`. Resumen con
 evidencia en [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 
-## Estado (2027-01-01)
+## Estado (2027-01-02)
 
 | Fase | Estado |
 |---|---|
 | Linea base Android: ROM oficial, Magisk/root, ADB, captura de logs, volcado stock | **hecho y probado** el 2026-12-30 |
 | Build mainline | kernel `7.3.0` (`mt6853-mainline/linux` commit `43bc14ae`), config, DTS, initramfs e imagenes `boot` compilados en host |
-| Pruebas en la particion `boot` | 18 imagenes construidas y probadas en el telefono (v1 a v18); tras cada intento fallido restaure el respaldo de la `boot` stock |
+| Pruebas en la particion `boot` | 20 imagenes construidas y probadas en el telefono (v1 a v20); tras cada intento fallido restaure el respaldo de la `boot` stock |
 | v7 (ultimo intento parado en LK) | AVB, overlay del dtbo, chequeos de `/scp` y memoria pasan, `mblock_sanity_check:PASS`; LK se queda en bucle en `reserved_memory_conflict_check` |
 | Arranque mainline (v8) | **arranca el kernel mainline** `7.3.0-g8011896ca913-dirty` hasta la shell `pecm30 # ` del initramfs; consola por el gadget serie USB (CDC ACM, COM13), `ramoops`/pstore registrado por bootargs |
 | Pantalla (v18) | Los drivers del panel J22 y del backlight LM36273 enlazan: `J22 prepare`, `J22 init sequence done, err=0`, DCS power mode `0x9c`; `mediatek-drm` crea `fb0` (`mediatekdrmfb`, 1080x2340, stride 4352) y `card1-DSI-1` queda `connected`/`enabled`. v14 igualo la temporizacion VDO no-DSC de MT6853 al GPL; v15 y v16 leyeron los registros del LM36273 por I2C y probaron `0x0c=0x26`; v17 (kernel `#8`) uso el modo relay del DSC0 y siguio gris con `commit wait timed out`. v18 (flasheado, kernel `#9`) salta DSC0 y enlaza DITHER0 directamente con DSI0 (bypass de SPR0): MMSYS `f10=1 f20=1 f2c=0 f30=1`, `DSC_CON=0x10` (solo BYPASS), `DSI_INTSTA=0x80000790` sin `BUFFER_UNDERRUN` ni `INP_UNFINISH`, `FRAME_DONE` se vuelve a activar tras borrarlo y no hay `commit wait timed out`. Con `fb0` en blanco y brillo 2047, el capitan ve **la terminal/consola con fondo blanco** en la pantalla fisica |
-| Rootfs, tactil, GPU, Wi-Fi, red USB, shell Cheip... | pendiente |
+| Tactil (v20) | El driver FocalTech FT8720M por SPI (parche `0007`), metido en el build en v19, enlaza y crea `fts_ts` en `/dev/input/event3`; en v19 el ROM bootloader contesta (`0x87 0x20`), pero sin firmware el chip id es `0xef` y no hay eventos. v20 lleva `lib/firmware/focaltech_ft8720m.fw` (180.224 B, copia de `focaltech_ts_fw_xinli3th.bin`, fuera del repo) en el initramfs: `fw loaded: 180224 bytes`, pram 63996, dram 4904, ECC OK, `firmware started, chip id 87`, `fw task done`; al tocar y deslizar llegan eventos por `/dev/input/event3` (`EV_ABS` 0x2f slot, 0x35 X, 0x36 Y, 0x39 tracking id, 0x30 touch major; `EV_KEY` 0x14a BTN_TOUCH). Capturas en `capturas/v20-tactil/` |
+| Rootfs, GPU, Wi-Fi, red USB, shell Cheip... | pendiente |
 
 El registro con una fila por intento es [experimentos.md](experimentos.md). En corto:
 
@@ -70,6 +71,8 @@ El registro con una fila por intento es [experimentos.md](experimentos.md). En c
 - v16: prueba de `0x0c=0x26` (`i2cset -f -y 7 0x11 0x0c 0x26 b`) sobre v14 con brillo 2047 y 0, `fb0` en blanco y `blank=0`. El registro se lee de vuelta como `0x26` y la pantalla sigue gris uniforme en 2047, 0 y 2047 otra vez. Los logs de Android leidos en la misma sesion dan los mismos valores del LM36273 salvo `0x0c=0x26` y `BB_LSB/MSB=0x07/0xf0` en 2047. Captura en `capturas/v16-mainline-0c26/`, comparacion con Android en `experimentos.md`.
 - v17: parche nuevo `0006-drm-mediatek-mtk-dsc-use-relay-mode-when-mt6853-panel-has-no-dsc.patch`: para `mt6853_dsc` sin `dsc` (panel J22), `mtk_dsc_config()` escribe solo `DSC_RELAY` (bit 5) y `mtk_dsc_start()` no escribe `DSC_EN`; la rama de PECM30 con DSC no cambia. Flasheado con fastboot (kernel `#8`): `DSC_CON=0x00000030`, `DSC_SHADOW=0x40`, `DSI_INTSTA=0x80005790` (busy, `BUFFER_UNDERRUN`, `INP_UNFINISH`), y `dmesg` muestra ahora `commit wait timed out` en DSI-1 y `sync_state() pending due to 14012000.dsc`. El relleno blanco de `fb0` y el brillo 2047 se aceptan, pero el capitan sigue viendo **gris uniforme, sin imagen**. Captura en `capturas/v17-dsc-relay/`, detalle en `experimentos.md`.
 - v18: parche nuevo `0006-drm-mediatek-mt6853-route-non-dsc-panels-directly-dither-to-dsi.patch`, que sustituye al parche relay de v17 (se revierte el cambio en `mtk_ddp_comp.c`). Para un panel sin DSC en MT6853, `mtk_crtc_bypass_dsc()` en `mtk_crtc.c` salta DSC0 en `hw_init`/`hw_fini` y enlaza DITHER0 directamente con DSI0, con rutas directas en `mt6853-mmsys.h` (DITHER0 -> bypass de SPR0 -> DSI0: `0xf20=BIT(0)`, `0xf2c=0`, `0xf10=BIT(0)`, `0xf30=1`); PECM30 con DSC y MT8195 no cambian. Flasheado con fastboot (kernel `#9`): `DSC_CON=0x10`, `DSI_INTSTA=0x80000790`, `FRAME_DONE` se vuelve a activar tras borrarlo, no hay `commit wait timed out`, y con `fb0` en blanco y brillo 2047 el capitan ve **la terminal/consola con fondo blanco** en la pantalla fisica. Captura en `capturas/v18-serial/`, detalle en `experimentos.md`.
+- v19: parche nuevo `0007-input-focaltech-add-ft8720m-spi-driver.patch` (driver FocalTech FT8720M/FT8719 por SPI, lee `focaltech_ft8720m.fw`, pram 63996 B y dram 4904 B); `build.sh` aplica `0001` a `0007` y el DTS anade timings del CS, `vdd-supply = <&mt6360_ldo2>` y LDO2 `VTP` 2.8 V always-on. Flasheado con fastboot (kernel `#10`): el driver enlaza y crea `fts_ts` en `/dev/input/event3`, el ROM bootloader contesta (`0x87 0x20`), pero sin firmware el chip id es `0xef` y no hay eventos. Captura en `capturas/v19-tactil/`, detalle en `experimentos.md`.
+- v20: mismo kernel `#10` e `Image-v19.gz`; initramfs v20 con `lib/firmware/focaltech_ft8720m.fw` (180.224 B, copia de `focaltech_ts_fw_xinli3th.bin`, fuera del repo). Flasheado con fastboot: el firmware se carga (`fw loaded: 180224 bytes`, pram 63996, dram 4904, ECC OK, `firmware started, chip id 87`, `fw task done`) y al tocar y deslizar llegan eventos por `/dev/input/event3`. Captura en `capturas/v20-tactil/`, detalle en `reportes/2027-01-02-tactil.md`.
 
 Aqui no se reparte ninguna imagen `boot`. Las capturas, imagenes y respaldos son
 locales y git los ignora.
@@ -81,7 +84,7 @@ locales y git los ignora.
 - [docs/BUCLE.md](docs/BUCLE.md): el bucle Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): ficha de hardware con evidencia.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): matriz de drivers (stock 4.14 frente a mt6853-mainline).
-- [experimentos.md](experimentos.md): intentos v1 a v18, causa raiz y evidencia de cada uno.
+- [experimentos.md](experimentos.md): intentos v1 a v20, causa raiz y evidencia de cada uno.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): carpeta destinada al PR de cheip-os.
 - [reportes/](reportes/): acta de cada sesion de trabajo (empezar por [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): plantilla de documentacion de cannong (incluye las normas de lo que no debe salir en este repo publico).
@@ -98,7 +101,7 @@ estan en [devices/xiaomi-cannong/kernel/README.md](devices/xiaomi-cannong/kernel
 ## Herramientas
 
 - Lectura (probadas en el telefono): `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: genera la imagen `boot` en host (tabla DT, stubs del dtbo, footer AVB de una `boot.img` stock). Usado para v1 a v18.
+- `bash tools/construir-boot.sh <salida.img>`: genera la imagen `boot` en host (tabla DT, stubs del dtbo, footer AVB de una `boot.img` stock). Usado para v1 a v20.
 - `tools/captura-v14-serial.sh` y `tools/captura-lm36273-i2c.sh`: scripts de shell pegados por COM13 para las capturas de v14 a v17 (relleno blanco de fb0, brillo y registros DSI y del LM36273).
 - `bash tools/probar-boot.sh <imagen.img> --si`: borrador, sin ejecutar (escribe en `boot`: solo el capitan y con visto bueno).
 - `bash devices/xiaomi-cannong/build.sh`: reproduce el kernel fijado, el initramfs y `boot-mainline.img` en host.
@@ -109,7 +112,7 @@ estan en [devices/xiaomi-cannong/kernel/README.md](devices/xiaomi-cannong/kernel
 |---|---|
 | `README*.md` | Este archivo en ingles, espanol, chino, ruso y arabe |
 | `devices/xiaomi-cannong/` | Carpeta destinada al PR de cheip-os |
-| `devices/xiaomi-cannong/kernel/` | DTS, config, parches `0001-...` a `0006-...` y notas del kernel |
+| `devices/xiaomi-cannong/kernel/` | DTS, config, parches `0001-...` a `0007-...` y notas del kernel |
 | `devices/xiaomi-cannong/build.sh` | Build reproducible en host |
 | `docs/` | Investigacion, plan, bucle, hardware y drivers |
 | `reportes/` | Actas de cada sesion |

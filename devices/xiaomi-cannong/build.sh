@@ -49,7 +49,8 @@ tar -xzf "$TARBALL" -C "$KDIR" --strip-components=1
 (cd "$KDIR" && git init -q && git add -A && git -c user.email=build -c user.name=build commit -q -m base)
 for p in "$HERE"/kernel/0001-*.patch "$HERE"/kernel/0002-*.patch \
          "$HERE"/kernel/0003-*.patch "$HERE"/kernel/0004-*.patch \
-         "$HERE"/kernel/0005-*.patch "$HERE"/kernel/0006-*.patch; do
+         "$HERE"/kernel/0005-*.patch "$HERE"/kernel/0006-*.patch \
+         "$HERE"/kernel/0007-*.patch; do
   [ -s "$p" ] || { echo "missing kernel patch: $p" >&2; exit 1; }
   git -C "$KDIR" apply "$p"
 done

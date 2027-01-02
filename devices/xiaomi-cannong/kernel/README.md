@@ -1,6 +1,6 @@
 # Kernel de xiaomi-cannong
 
-Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs; drivers mainline del panel J22 y del backlight LM36273 enlazan, el panel responde DCS (`0x9c`) y `mediatek-drm` crea `fb0` (`mediatekdrmfb`) (boot v13, 2026-12-31); v14 iguala la temporizacion VDO no-DSC de MT6853 al GPL; v17 probo el modo relay del DSC0 y salio gris uniforme (su parche 0006 quedo sustituido); v18 (flasheado, kernel `#9`) salta DSC0 y enlaza DITHER0 directamente con DSI0 para paneles sin DSC, y la pantalla fisica muestra la terminal/consola con fondo blanco**. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap`, en v10 se confirma que el corte de polarizacion no era la unica causa, en v11-v13 se portan los drivers del panel J22 y del LM36273 y se prueba el modo video DSI.
+Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs; drivers mainline del panel J22 y del backlight LM36273 enlazan, el panel responde DCS (`0x9c`) y `mediatek-drm` crea `fb0` (`mediatekdrmfb`) (boot v13, 2026-12-31); v14 iguala la temporizacion VDO no-DSC de MT6853 al GPL; v17 probo el modo relay del DSC0 y salio gris uniforme (su parche 0006 quedo sustituido); v18 (flasheado, kernel `#9`) salta DSC0 y enlaza DITHER0 directamente con DSI0 para paneles sin DSC, y la pantalla fisica muestra la terminal/consola con fondo blanco; v19 y v20 (kernel `#10`) anaden el driver tactil FocalTech FT8720M por SPI (parche 0007), y con el firmware `focaltech_ft8720m.fw` en el initramfs el firmware arranca y llegan eventos de toque por `/dev/input/event3`**. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap`, en v10 se confirma que el corte de polarizacion no era la unica causa, en v11-v13 se portan los drivers del panel J22 y del LM36273 y se prueba el modo video DSI.
 
 ## Base fijada
 
@@ -16,6 +16,7 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   `olddefconfig`) y `defconfig-xiaomi-cannong.base` (fragmento de defconfig).
   Cambios sobre PECM30:
   - `CONFIG_TOUCHSCREEN_EDT_FT5X06=y` (tactil FocalTech por SPI; antes `=m`).
+  - `CONFIG_TOUCHSCREEN_FOCALTECH_FT8720M=y` (driver tactil FT8720M, parche 0007, v19-v20).
   - `CONFIG_DRM_PANEL_BOE_NT36672C` deshabilitado (panel BOE de PECM30; el
     panel de cannong es J22).
   - `CONFIG_DRM_PANEL_J22_43_03_0C_VDO=y` y `CONFIG_BACKLIGHT_LM36273=y`
@@ -49,7 +50,10 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
 - Compilado con `dtc`/kbuild sin errores ni warnings: `mt6853-cannong.dtb`
   vigente en v11-v18 (42578 bytes, sha256
   `924e6f5a70d91b373375b0d39e73f7ccfaa22684ed95b02aa960cf5c221cd53c`); en v10
-  era de 42346 bytes (`dc81090f...`).
+  era de 42346 bytes (`dc81090f...`). En v19-v20 el DTS anade timings del CS,
+  `vdd-supply = <&mt6360_ldo2>`, LDO2 `VTP` 2.8 V always-on y el comentario del
+  tactil FT8720M: DTB 42749 bytes, sha256
+  `bd635ccd7978dbb6be81a4f5cf745aa805891473cd7a8988a49a0d9ed0df47fb`.
 - Estado v8 (2026-12-31): el kernel mainline arranca en el telefono
   (`7.3.0-g8011896ca913-dirty`, consola `pecm30 # ` en COM13) hasta la shell
   del initramfs. La DTS deja en `/reserved-memory` solo
@@ -165,6 +169,28 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   tras borrarlo, sin `commit wait timed out`; el capitan confirma que la
   pantalla fisica muestra la terminal/consola con fondo blanco
   (`capturas/v18-serial/`).
+- Estado v19 (2027-01-02): parche nuevo
+  `0007-input-focaltech-add-ft8720m-spi-driver.patch`: driver FocalTech
+  FT8720M/FT8719 por SPI (v2, multi-touch B), lee `focaltech_ft8720m.fw`, sube
+  pram (63996 B) y dram (4904 B), y arranca la tarea de firmware. Aplicado en
+  el arbol de build junto a 0001-0006; `build.sh` aplica 0001-0007. `Image-v19.gz`
+  sha256 `63c4de38a55ce504b703d852c59db34eb4c0a06e983452b3e56f30b9870f2caf`
+  (kernel `#10 SMP PREEMPT Sat Jan 2 00:39:21 CET 2027`), `boot-v19.img`
+  sha256 `807282222631a51b24694adb3db3915041d0185eff2e4018b528a082437df02f`.
+  Flasheado: el driver enlaza y crea `fts_ts` en `/dev/input/event3`; el ROM
+  bootloader contesta (`0x87 0x20`), pero sin firmware el chip id es `0xef` y
+  no hay eventos (`capturas/v19-tactil/`).
+- Estado v20 (2027-01-02): mismo kernel `#10` y `Image-v19.gz`; initramfs
+  `cannong-initramfs-v20.cpio.gz` sha256
+  `39a73f17508762aadcb46ed96d634405fc2684ec0edd6003f84c8203315e6a7c`
+  (3.596.299 B) con `lib/firmware/focaltech_ft8720m.fw` (180.224 B, copia de
+  `focaltech_ts_fw_xinli3th.bin`, fuera del repo); `boot-v20.img` sha256
+  `f721f1e94e4559c6f3ed1ff8ce117621547ce41b446ac122f1bad372b6f910b6`
+  (67.108.864 B). Flasheado: el firmware se carga (`fw loaded: 180224 bytes`,
+  pram 63996, dram 4904, ECC OK, `firmware started, chip id 87`, `fw task
+  done`) y llegan eventos por `/dev/input/event3` (`EV_ABS` 0x2f slot, 0x35 X,
+  0x36 Y, 0x39 tracking id, 0x30 touch major; `EV_KEY` 0x14a BTN_TOUCH).
+  Capturas en `capturas/v20-tactil/`; detalle en `reportes/2027-01-02-tactil.md`.
 
 ## Serie de parches (se numeran cuando existen: `0001-...patch`)
 
@@ -198,9 +224,12 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
    `f9ffe31233abbd1812c2d5b6152d29dff2ec7cabc7e83d579b7244a59833715f`);
    sustituye al 0006 relay de v17 (ya no esta en la serie). PECM30 (con
    DSC) y MT8195 no cambian.
-6. Tactil FTS en SPI4: el IC es FT8720M (chip id 0x8720/0x872b, firmware
-   `focaltech_ts_fw_xinli3th.bin`, `event2`); `edt-ft5x06` no cubre ese modelo.
-   Pendiente de adaptar en el telefono.
+6. `0007-input-focaltech-add-ft8720m-spi-driver.patch` - driver FocalTech
+   FT8720M/FT8719 por SPI (multi-touch B, firmware `focaltech_ft8720m.fw`,
+   pram 63996 B y dram 4904 B). Probado en v19 (identifica el chip y crea
+   `fts_ts` en `/dev/input/event3`, sin eventos sin firmware) y v20 (el
+   firmware se carga, chip id 0x87, y llegan eventos de toque). `edt-ft5x06`
+   no cubre este modelo.
 7. Wi-Fi MT6631 / BT connac1x, audio MT6359, Panfrost, sensores (ver
    `docs/DRIVERS-cannong.md`).
 
