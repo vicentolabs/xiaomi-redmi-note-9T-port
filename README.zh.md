@@ -5,7 +5,7 @@
 我正在把 Cheip OS 移植到我的小米 Redmi Note 9T（`cannong`，MediaTek MT6853T）。
 这是公开的工作笔记：我尝试了什么、手机给出了什么回应、还缺什么。主线内核
 已经在手机上启动到 initramfs shell。mainline 的 J22 面板和 LM36273 背光驱动已绑定，面板响应 DCS，`mediatek-drm` 创建了 `fb0`（boot v13，2026-12-31）。
-v18（已刷机，内核 `#9`）中 MT6853 在无 DSC 面板上跳过 DSC0，把 DITHER0 直接连到 DSI0：`FRAME_DONE` 会重新置位，没有 `commit wait timed out`，机长在物理屏幕上看到带白色背景的终端/控制台。v29（2027-01-02）中 FocalTech FT8720M 触摸驱动（补丁 `0007`）把真实固件 `focaltech_ft8720m.fw`（放在仓库外）上传到芯片 RAM，通过两项 ECC 校验并启动应用程序（chip id 0x87）；在物理屏幕上点按控制台的屏幕键盘即可响应。v30 行为相同，只把驱动诊断日志改为 `dev_dbg`。Cheip OS rootfs（H4）也已从内部 `userdata` 启动（`cheip-shell` 0.6.46、`postmarketos-ui-cheip`、`cheip-device-xiaomi-cannong` 0.1.0），目前只启动到欢迎界面（`graphical.target`，`cheip-shell.service` 处于活动状态），可通过 SSH 在 `172.16.42.1` 连接；触摸在屏幕键盘上可用，但还不能在 Cheip OS 界面中使用，其他驱动在 Cheip OS 中也还不能用。GPU、Wi-Fi、音频、传感器、充电、调制解调器和 USB 数据仍待完成。
+v18（已刷机，内核 `#9`）中 MT6853 在无 DSC 面板上跳过 DSC0，把 DITHER0 直接连到 DSI0：`FRAME_DONE` 会重新置位，没有 `commit wait timed out`，机长在物理屏幕上看到带白色背景的终端/控制台。v29（2027-01-02）中 FocalTech FT8720M 触摸驱动（补丁 `0007`）把真实固件 `focaltech_ft8720m.fw`（放在仓库外）上传到芯片 RAM，通过两项 ECC 校验并启动应用程序（chip id 0x87）；在物理屏幕上点按控制台的屏幕键盘即可响应；v30 行为相同（物理屏幕上同样确认），只把驱动诊断日志改为 `dev_dbg`。Cheip OS rootfs（H4）也已从内部 `userdata` 启动（`cheip-shell` 0.6.46、`postmarketos-ui-cheip`、`cheip-device-xiaomi-cannong` 0.1.0），目前只启动到欢迎界面（`graphical.target`，`cheip-shell.service` 处于活动状态），可通过 SSH 在 `172.16.42.1` 连接；触摸在屏幕键盘上可用，但还不能在 Cheip OS 界面中使用，其他驱动在 Cheip OS 中也还不能用。GPU、Wi-Fi、音频、传感器、充电、调制解调器和 USB 数据仍待完成。
 - Cheip OS：https://github.com/cheipstudio-cmyk/cheip-os
 - 我的 fork：https://github.com/vicentolabs/cheip-os
 - 已打开的 pull request（cannong，草稿）：https://github.com/cheipstudio-cmyk/cheip-os/pull/634
@@ -47,7 +47,7 @@ v18（已刷机，内核 `#9`）中 MT6853 在无 DSC 面板上跳过 DSC0，把
 | v7（最后一次停在 LK 的尝试） | AVB、dtbo overlay、`/scp` 和内存检查通过，`mblock_sanity_check:PASS`；LK 卡在 `reserved_memory_conflict_check` |
 | 主线启动（v8） | **主线内核已启动** `7.3.0-g8011896ca913-dirty`，直到 initramfs 的 `pecm30 # ` shell；控制台走 USB 串口 gadget（CDC ACM，COM13），`ramoops`/pstore 通过 bootargs 注册 |
 | 显示（v18） | J22 面板和 LM36273 背光驱动已绑定：`J22 prepare`、`J22 init sequence done, err=0`、DCS power mode `0x9c`；`mediatek-drm` 创建 `fb0`（`mediatekdrmfb`，1080x2340，stride 4352），`card1-DSI-1` 为 `connected`/`enabled`。v14 把 MT6853 非 DSC VDO 时序改成与 GPL 一致；v15 和 v16 通过 I2C 读取 LM36273 寄存器并测试了 `0x0c=0x26`；v17（内核 `#8`）使用 DSC0 relay 模式，仍然灰屏并出现 `commit wait timed out`。v18（已刷机，内核 `#9`）跳过 DSC0，把 DITHER0 直接连到 DSI0（绕过 SPR0）：MMSYS `f10=1 f20=1 f2c=0 f30=1`，`DSC_CON=0x10`（只有 BYPASS），`DSI_INTSTA=0x80000790` 且没有 `BUFFER_UNDERRUN` 或 `INP_UNFINISH`，清除后 `FRAME_DONE` 会重新置位，没有 `commit wait timed out`。`fb0` 填白、亮度 2047 时，机长在物理屏幕上看到**带白色背景的终端/控制台** |
-| 触摸（v29/v30） | FocalTech FT8720M SPI 驱动（补丁 `0007`）绑定并创建 `/dev/input/event3` 上的 `fts_ts`。芯片没有闪存，每次启动都处于 ROM 模式：驱动每次启动把 `focaltech_ft8720m.fw`（180.224 B，`focaltech_ts_fw_xinli3th.bin` 的副本，放在仓库外）上传到 PRAM/DRAM。v29：`fw loaded: 180224 bytes`、pram 63996、dram 4904、`ecc ok at 000000 len 63996: e656`、`ecc ok at 000000 len 4904: e785`、`firmware started, chip id 87`、`fw task done`；在物理屏幕上点按屏幕键盘可以正常响应。v30 行为相同：只是诊断日志改为 `dev_dbg`，probe 不再读取芯片或固件，并修正了 Kconfig 说明。抓取在 `capturas/v29-serial/`、`capturas/v29-touch/` 和 `capturas/v30-serial/` |
+| 触摸（v29/v30） | FocalTech FT8720M SPI 驱动（补丁 `0007`）绑定并创建 `/dev/input/event3` 上的 `fts_ts`。芯片没有闪存，每次启动都处于 ROM 模式：驱动每次启动把 `focaltech_ft8720m.fw`（180.224 B，`focaltech_ts_fw_xinli3th.bin` 的副本，放在仓库外）上传到 PRAM/DRAM。v29：`fw loaded: 180224 bytes`、pram 63996、dram 4904、`ecc ok at 000000 len 63996: e656`、`ecc ok at 000000 len 4904: e785`、`firmware started, chip id 87`、`fw task done`；在物理屏幕上点按屏幕键盘可以正常响应。v30 行为相同，物理屏幕上同样确认：只是诊断日志改为 `dev_dbg`，probe 不再读取芯片或固件，并修正了 Kconfig 说明。抓取在 `capturas/v29-serial/`、`capturas/v29-touch/` 和 `capturas/v30-serial/` |
 | Cheip OS（H4） | **只启动到欢迎界面**（2027-01-02，还没有照片）：`cheip-shell-0.6.46-r0`、`postmarketos-ui-cheip-0.6.46-r0` 和 `cheip-device-xiaomi-cannong-0.1.0-r0` 安装在内部 `userdata`；启动到 `graphical.target`，`cheip-shell.service` 处于活动状态，可通过 SSH 连接 `user@172.16.42.1`。触摸在屏幕键盘上可用，但还不能在 Cheip OS 中使用，其他驱动在 Cheip OS 中也还不能用。抓取在 `capturas/h4-rootfs/` 和 `capturas/h4-serial/` |
 | GPU、Wi-Fi、蓝牙、音频、传感器、充电、调制解调器、USB 数据…… | 待完成 |
 每次尝试一行记录的日志是 [experimentos.md](experimentos.md)。简要来说：
@@ -80,7 +80,7 @@ v18（已刷机，内核 `#9`）中 MT6853 在无 DSC 面板上跳过 DSC0，把
 - v27：把示例固件（131.072 B）加入 initramfs：上传开始（`fw loaded: 131072 bytes`、pram 123464、dram 16022），但 ECC 不匹配（`host ffa9 tp 16ea`），上传失败，返回 -5。抓取在 `capturas/v27-serial/`。
 - v28：用示例固件在更小的块上探测 ECC，多数为 `DIFF`；上传失败，返回 -5。抓取在 `capturas/v28-serial/`。
 - v29：真实固件 `focaltech_ft8720m.fw`（180.224 B，`focaltech_ts_fw_xinli3th.bin` 的副本，放在仓库外）：`fw loaded: 180224 bytes`、pram 63996、dram 4904、ECC OK（`e656`、`e785`）、`firmware started, chip id 87`、`fw task done`；在物理屏幕上点按屏幕键盘可以正常响应。抓取在 `capturas/v29-serial/` 和 `capturas/v29-touch/`。
-- v30：行为与 v29 相同；只是驱动诊断日志改为 `dev_dbg`，probe 不再读取芯片或固件，并修正了 Kconfig 说明。通过 fastboot 刷入（内核 `#11`）：`FocalTech FT8720M touchscreen ready`、16.1 秒时 `firmware started, chip id 87`、`fts_ts` 位于 `/dev/input/event3`、IRQ 28 `fts_ts`。抓取在 `capturas/v30-serial/`。
+- v30：行为与 v29 相同（物理屏幕上同样确认）；只是驱动诊断日志改为 `dev_dbg`，probe 不再读取芯片或固件，并修正了 Kconfig 说明。通过 fastboot 刷入（内核 `#11`）：`FocalTech FT8720M touchscreen ready`、16.1 秒时 `firmware started, chip id 87`、`fts_ts` 位于 `/dev/input/event3`、IRQ 28 `fts_ts`。抓取在 `capturas/v30-serial/`。
 
 这里不发布任何 `boot` 镜像。抓取、镜像和备份都在本地，git 已忽略。
 

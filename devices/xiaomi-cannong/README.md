@@ -7,7 +7,7 @@ backlight LM36273 enlazan y la pantalla fisica muestra la terminal/consola con
 fondo blanco (boot v18, 2027-01-01); desde v29 (2027-01-02) el tactil
 FocalTech FT8720M sube su firmware real a la RAM del chip y el tactil responde
 en la pantalla fisica sobre el teclado en pantalla; v30 mantiene lo mismo
-con los diagnosticos en `dev_dbg`**. El rootfs de Cheip OS (H4) tambien
+(tactil confirmado en la pantalla fisica) con los diagnosticos en `dev_dbg`**. El rootfs de Cheip OS (H4) tambien
 arranca en el telefono desde `userdata` interno: `graphical.target`,
 `cheip-shell.service` activo y SSH en `user@172.16.42.1` (`cheip-shell`
 0.6.46, `postmarketos-ui-cheip` 0.6.46, `cheip-device-xiaomi-cannong`
@@ -70,7 +70,8 @@ sonda bloques menores con `DIFF`. v29 sube el firmware real de 180.224 B
 (`fw loaded: 180224 bytes`, pram 63996, dram 4904, `ecc ok ... e656`,
 `ecc ok ... e785`, `firmware started, chip id 87`, `fw task done`) y al tocar
 el teclado en pantalla el tactil responde en la pantalla fisica. v30 limpia
-el driver sin cambiar el comportamiento (diagnosticos en `dev_dbg`, probe sin
+el driver sin cambiar el comportamiento (tactil confirmado en la pantalla
+fisica) (diagnosticos en `dev_dbg`, probe sin
 lecturas del chip ni del firmware, Kconfig corregido) y en el telefono muestra
 `FocalTech FT8720M touchscreen ready` y `firmware started, chip id 87`.
 
