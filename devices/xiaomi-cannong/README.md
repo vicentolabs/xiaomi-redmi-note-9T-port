@@ -7,13 +7,15 @@ backlight LM36273 enlazan y la pantalla fisica muestra la terminal/consola con
 fondo blanco (boot v18, 2027-01-01); desde v29 (2027-01-02) el tactil
 FocalTech FT8720M sube su firmware real a la RAM del chip y el tactil responde
 en la pantalla fisica sobre el teclado en pantalla; v30 mantiene lo mismo
-(tactil confirmado en la pantalla fisica) con los diagnosticos en `dev_dbg`**. El rootfs de Cheip OS (H4) tambien
-arranca en el telefono desde `userdata` interno: `graphical.target`,
+(tactil confirmado en la pantalla fisica) con los diagnosticos en `dev_dbg`;
+v32 usa ese mismo kernel en Cheip OS y el tactil funciona dentro de la
+interfaz (confirmado en la pantalla fisica)**. El rootfs de Cheip OS (H4)
+tambien arranca en el telefono desde `userdata` interno: `graphical.target`,
 `cheip-shell.service` activo y SSH en `user@172.16.42.1` (`cheip-shell`
 0.6.46, `postmarketos-ui-cheip` 0.6.46, `cheip-device-xiaomi-cannong`
 0.1.0). `works` incluye `display`, `touch`, `backlight`, `boot` y `shell`; el
 resto sigue en `missing`. Lo que no se ha probado en el telefono esta en
-`missing`; las pruebas en el telefono son las 30 imagenes `boot` (v1 a v30)
+`missing`; las pruebas en el telefono son las 32 imagenes `boot` (v1 a v32)
 y la instalacion del rootfs H4; ver `experimentos.md` y
 `reportes/2027-01-02-tactil.md`.
 
@@ -73,12 +75,21 @@ el teclado en pantalla el tactil responde en la pantalla fisica. v30 limpia
 el driver sin cambiar el comportamiento (tactil confirmado en la pantalla
 fisica) (diagnosticos en `dev_dbg`, probe sin
 lecturas del chip ni del firmware, Kconfig corregido) y en el telefono muestra
-`FocalTech FT8720M touchscreen ready` y `firmware started, chip id 87`.
+`FocalTech FT8720M touchscreen ready` y `firmware started, chip id 87`. v31
+arranca Cheip OS con ese kernel (`boot-cheip-v31.img`) pero el driver pide el
+firmware a los 15,8 s, antes de montar el rootfs (el initramfs de pmOS fija
+`firmware_class.path=/lib/firmware/postmarketos` y `pmos.debug-shell`
+retrasa el montaje), y falla con -2; v32 anade `focaltech_ft8720m.fw` al
+initramfs en `/lib/firmware/postmarketos/` y dentro de Cheip OS el firmware
+carga (`firmware started, chip id 87` a los 16,1 s), `fts_ts` queda en
+`/dev/input/event3` con IRQ 28 y el capitan confirma que el tactil responde
+dentro de Cheip OS en la pantalla fisica.
 
 El rootfs de Cheip OS (H4) se instalo en `userdata` interno y arranca hasta
 `graphical.target` con `cheip-shell.service` activo (SSH `user@172.16.42.1`,
-pw `cannongcheip`). GPU, Wi-Fi, Bluetooth, audio, sensores, carga, modem y
-datos USB siguen pendientes.
+pw `cannongcheip`). En v32 el tactil funciona dentro de Cheip OS (confirmado
+en la pantalla fisica). GPU, Wi-Fi, Bluetooth, audio, sensores, carga, modem
+y datos USB siguen pendientes.
 
 ## Reglas (de docs/PORTING.md y de la experiencia del realme)
 
