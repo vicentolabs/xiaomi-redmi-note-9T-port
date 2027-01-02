@@ -5,13 +5,17 @@
 我正在把 Cheip OS 移植到我的小米 Redmi Note 9T（`cannong`，MediaTek MT6853T）。
 这是公开的工作笔记：我尝试了什么、手机给出了什么回应、还缺什么。主线内核
 已经在手机上启动到 initramfs shell。mainline 的 J22 面板和 LM36273 背光驱动已绑定，面板响应 DCS，`mediatek-drm` 创建了 `fb0`（boot v13，2026-12-31）。
-v18（已刷机，内核 `#9`）中 MT6853 在无 DSC 面板上跳过 DSC0，把 DITHER0 直接连到 DSI0：`FRAME_DONE` 会重新置位，没有 `commit wait timed out`，机长在物理屏幕上看到带白色背景的终端/控制台。v20（2027-01-02）中 FocalTech FT8720M 触摸驱动（补丁 `0007`）从 initramfs 加载 `focaltech_ft8720m.fw`，固件启动（chip id 0x87），触摸事件从 `/dev/input/event3` 到达。Wi-Fi、USB 网络和 Cheip OS 本身仍待完成。
+v18（已刷机，内核 `#9`）中 MT6853 在无 DSC 面板上跳过 DSC0，把 DITHER0 直接连到 DSI0：`FRAME_DONE` 会重新置位，没有 `commit wait timed out`，机长在物理屏幕上看到带白色背景的终端/控制台。v20（2027-01-02）中 FocalTech FT8720M 触摸驱动（补丁 `0007`）从 initramfs 加载 `focaltech_ft8720m.fw`，固件启动（chip id 0x87），触摸事件从 `/dev/input/event3` 到达。Cheip OS 现在在手机上只能启动到欢迎界面；触摸和其他驱动在 Cheip OS 中还不能用。Wi-Fi 和 USB 网络仍待完成。
 
 - Cheip OS：https://github.com/cheipstudio-cmyk/cheip-os
 - 我的 fork：https://github.com/vicentolabs/cheip-os
+- 已打开的 pull request（cannong，草稿）：https://github.com/cheipstudio-cmyk/cheip-os/pull/634
 - 姊妹移植（realme Pad RMP2103，同样的工作方式）：https://github.com/vicentolabs/realme-rmp2103-port
 - 提交 pull request 的文件夹：`devices/xiaomi-cannong/`
 - 维护者：vicentolabs
+
+每次在 pull request 中发布进展时，我也会同步更新本仓库中的
+`devices/xiaomi-cannong/`。
 
 ## 手机
 
@@ -45,7 +49,8 @@ v18（已刷机，内核 `#9`）中 MT6853 在无 DSC 面板上跳过 DSC0，把
 | 主线启动（v8） | **主线内核已启动** `7.3.0-g8011896ca913-dirty`，直到 initramfs 的 `pecm30 # ` shell；控制台走 USB 串口 gadget（CDC ACM，COM13），`ramoops`/pstore 通过 bootargs 注册 |
 | 显示（v18） | J22 面板和 LM36273 背光驱动已绑定：`J22 prepare`、`J22 init sequence done, err=0`、DCS power mode `0x9c`；`mediatek-drm` 创建 `fb0`（`mediatekdrmfb`，1080x2340，stride 4352），`card1-DSI-1` 为 `connected`/`enabled`。v14 把 MT6853 非 DSC VDO 时序改成与 GPL 一致；v15 和 v16 通过 I2C 读取 LM36273 寄存器并测试了 `0x0c=0x26`；v17（内核 `#8`）使用 DSC0 relay 模式，仍然灰屏并出现 `commit wait timed out`。v18（已刷机，内核 `#9`）跳过 DSC0，把 DITHER0 直接连到 DSI0（绕过 SPR0）：MMSYS `f10=1 f20=1 f2c=0 f30=1`，`DSC_CON=0x10`（只有 BYPASS），`DSI_INTSTA=0x80000790` 且没有 `BUFFER_UNDERRUN` 或 `INP_UNFINISH`，清除后 `FRAME_DONE` 会重新置位，没有 `commit wait timed out`。`fb0` 填白、亮度 2047 时，机长在物理屏幕上看到**带白色背景的终端/控制台** |
 | 触摸（v20） | FocalTech FT8720M SPI 驱动（补丁 `0007`，v19 加入构建）绑定并创建 `/dev/input/event3` 上的 `fts_ts`；v19 中 ROM bootloader 有回应（`0x87 0x20`），但没有固件时 chip id 为 `0xef`，没有事件。v20 的 initramfs 带有 `lib/firmware/focaltech_ft8720m.fw`（180.224 B，`focaltech_ts_fw_xinli3th.bin` 的副本，放在仓库外）：`fw loaded: 180224 bytes`、pram 63996、dram 4904、ECC OK、`firmware started, chip id 87`、`fw task done`；触摸和滑动时 `/dev/input/event3` 收到事件（`EV_ABS` 0x2f slot、0x35 X、0x36 Y、0x39 tracking id、0x30 touch major；`EV_KEY` 0x14a BTN_TOUCH）。抓取在 `capturas/v20-tactil/` |
-| rootfs、GPU、Wi-Fi、USB 网络、Cheip shell…… | 待完成 |
+| Cheip OS | **只启动到欢迎界面**（2027-01-02，还没有照片）；触摸和其他驱动在 Cheip OS 中还不能用，我现在正在处理触摸和驱动。测试的版本和安装步骤还没写下来 |
+| GPU、Wi-Fi、USB 网络、音频、传感器…… | 待完成 |
 
 每次尝试一行记录的日志是 [experimentos.md](experimentos.md)。简要来说：
 

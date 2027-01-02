@@ -6,14 +6,17 @@
 هذا هو دفتر عملي العام: ما أجرّبه، وما يجيب عليه الهاتف، وما لا يزال ناقصًا.
 نواة mainline أقلعت بالفعل على الهاتف حتى shell الخاص بـ initramfs. مشغّلا mainline
 للوحة J22 والإضاءة الخلفية LM36273 يرتبطان، واللوحة تجيب على DCS، و`mediatek-drm`
-ينشئ `fb0` (boot v13، 2026-12-31). في v18 (المُثبَّت، النواة `#9`) تتجاوز MT6853 كتلة DSC0 وتربط DITHER0 مباشرةً بـ DSI0 للوحات التي لا تستخدم DSC: `FRAME_DONE` يعود للظهور، ولا يوجد `commit wait timed out`، ويرى القبطان الطرفية/وحدة التحكم بخلفية بيضاء على الشاشة الفيزيائية. وWi-Fi وشبكة USB وCheip OS
-نفسه ما زالت قيد الانتظار. في v20 (2027-01-02) يحمّل مشغّل اللمس FocalTech FT8720M (الرقعة `0007`) الملف `focaltech_ft8720m.fw` من initramfs، فيبدأ البرنامج الثابت (chip id 0x87) وتصل أحداث اللمس عبر `/dev/input/event3`.
+ينشئ `fb0` (boot v13، 2026-12-31). في v18 (المُثبَّت، النواة `#9`) تتجاوز MT6853 كتلة DSC0 وتربط DITHER0 مباشرةً بـ DSI0 للوحات التي لا تستخدم DSC: `FRAME_DONE` يعود للظهور، ولا يوجد `commit wait timed out`، ويرى القبطان الطرفية/وحدة التحكم بخلفية بيضاء على الشاشة الفيزيائية. Cheip OS الآن يقلع على الهاتف فقط حتى شاشة الترحيب؛ اللمس وبقية المشغّلات لا تعمل في Cheip OS بعد. وWi-Fi وشبكة USB ما زالتا قيد الانتظار. في v20 (2027-01-02) يحمّل مشغّل اللمس FocalTech FT8720M (الرقعة `0007`) الملف `focaltech_ft8720m.fw` من initramfs، فيبدأ البرنامج الثابت (chip id 0x87) وتصل أحداث اللمس عبر `/dev/input/event3`.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - نسختي (fork): https://github.com/vicentolabs/cheip-os
+- طلب الدمج المفتوح (cannong، مسودة): https://github.com/cheipstudio-cmyk/cheip-os/pull/634
 - منفذ شقيق (realme Pad RMP2103، بنفس طريقة العمل): https://github.com/vicentolabs/realme-rmp2103-port
 - مجلد طلب الدمج (pull request): `devices/xiaomi-cannong/`
 - المشرف: vicentolabs
+
+كلما نشرت تقدمًا في طلب الدمج، أحدّث أيضًا
+`devices/xiaomi-cannong/` في هذا المستودع.
 
 ## الهاتف
 
@@ -47,7 +50,8 @@
 | إقلاع mainline (v8) | **نواة mainline تُقلع** `7.3.0-g8011896ca913-dirty` حتى shell `pecm30 # ` في initramfs؛ وحدة التحكم عبر USB serial gadget (CDC ACM، COM13)، و`ramoops`/pstore مُسجَّل عبر bootargs |
 | الشاشة (v18) | يرتبط مشغّلا لوحة J22 والإضاءة الخلفية LM36273: `J22 prepare` و`J22 init sequence done, err=0` وDCS power mode `0x9c`؛ وينشئ `mediatek-drm` الـ `fb0` (`mediatekdrmfb`، 1080x2340، stride 4352)، و`card1-DSI-1` في حالة `connected`/`enabled`. في v14 طابق توقيت VDO غير DSC في MT6853 نسخة GPL؛ وقرأ v15 وv16 سجلات LM36273 عبر I2C واختبرا `0x0c=0x26`؛ وv17 (النواة `#8`) استخدم وضع relay لـ DSC0 فبقي الرمادي مع `commit wait timed out`. وv18 (مُثبَّت، النواة `#9`) يتجاوز DSC0 ويربط DITHER0 مباشرةً بـ DSI0 (تجاوز SPR0): MMSYS `f10=1 f20=1 f2c=0 f30=1`، و`DSC_CON=0x10` (BYPASS فقط)، و`DSI_INTSTA=0x80000790` بدون `BUFFER_UNDERRUN` أو `INP_UNFINISH`، ويعود `FRAME_DONE` للظهور بعد مسحه، ولا يوجد `commit wait timed out`. مع تعبئة `fb0` بالأبيض والسطوع 2047 يرى القبطان **الطرفية/وحدة التحكم بخلفية بيضاء** على الشاشة الفيزيائية |
 | اللمس (v20) | مشغّل FocalTech FT8720M عبر SPI (الرقعة `0007`، أُضيف إلى البناء في v19) يرتبط وينشئ `fts_ts` في `/dev/input/event3`؛ في v19 يردّ ROM bootloader (`0x87 0x20`)، لكن بدون برنامج ثابت يكون chip id هو `0xef` ولا توجد أحداث. في v20 يحمل initramfs الملف `lib/firmware/focaltech_ft8720m.fw` (180.224 B، نسخة من `focaltech_ts_fw_xinli3th.bin`، خارج المستودع): `fw loaded: 180224 bytes`، pram 63996، dram 4904، ECC OK، `firmware started, chip id 87`، `fw task done`؛ وعند اللمس والتمرير تصل الأحداث عبر `/dev/input/event3` (`EV_ABS` 0x2f slot، 0x35 X، 0x36 Y، 0x39 tracking id، 0x30 touch major؛ `EV_KEY` 0x14a BTN_TOUCH). الالتقاطات في `capturas/v20-tactil/` |
-| rootfs، GPU، Wi-Fi، شبكة USB، واجهة Cheip... | قيد الانتظار |
+| Cheip OS | **يقلع فقط حتى شاشة الترحيب** (2027-01-02، لا توجد صورة بعد)؛ اللمس وبقية المشغّلات لا تعمل في Cheip OS بعد، وأنا أعمل الآن على اللمس والمشغّلات. النسخة المُجرَّبة وخطوات التثبيت لم تُكتب بعد |
+| GPU، Wi-Fi، شبكة USB، الصوت، المستشعرات... | قيد الانتظار |
 
 السجل الذي يحتوي صفًا لكل محاولة هو [experimentos.md](experimentos.md). باختصار:
 

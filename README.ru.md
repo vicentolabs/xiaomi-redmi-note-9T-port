@@ -10,13 +10,17 @@ initramfs. Драйверы mainline для панели J22 и подсветк
 На v18 (прошит, ядро `#9`) MT6853 пропускает DSC0 и соединяет DITHER0 напрямую
 с DSI0 для панелей без DSC: `FRAME_DONE` снова срабатывает, `commit wait
 timed out` нет, и капитан видит терминал/консоль на белом фоне на физическом
-экране. На v20 (2027-01-02) сенсорный драйвер FocalTech FT8720M (патч `0007`) загружает `focaltech_ft8720m.fw` из initramfs, прошивка запускается (chip id 0x87), и события касания приходят через `/dev/input/event3`. Wi-Fi, USB-сеть и сам Cheip OS пока отсутствуют.
+экране. На v20 (2027-01-02) сенсорный драйвер FocalTech FT8720M (патч `0007`) загружает `focaltech_ft8720m.fw` из initramfs, прошивка запускается (chip id 0x87), и события касания приходят через `/dev/input/event3`. Cheip OS теперь загружается на телефоне только до экрана приветствия; сенсор и остальные драйверы в Cheip OS ещё не работают. Wi-Fi и USB-сеть пока отсутствуют.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - Мой форк: https://github.com/vicentolabs/cheip-os
+- Открытый pull request (cannong, черновик): https://github.com/cheipstudio-cmyk/cheip-os/pull/634
 - Соседний порт (realme Pad RMP2103, тот же подход): https://github.com/vicentolabs/realme-rmp2103-port
 - Папка для pull request: `devices/xiaomi-cannong/`
 - Сопровождающий: vicentolabs
+
+Каждый раз, когда я публикую прогресс в pull request, я также обновляю
+`devices/xiaomi-cannong/` в этом репозитории.
 
 ## Телефон
 
@@ -50,7 +54,8 @@ timed out` нет, и капитан видит терминал/консоль 
 | Запуск mainline (v8) | **ядро mainline загружается** `7.3.0-g8011896ca913-dirty` до shell `pecm30 # ` initramfs; консоль через USB serial gadget (CDC ACM, COM13), `ramoops`/pstore зарегистрирован через bootargs |
 | Дисплей (v18) | Драйверы панели J22 и подсветки LM36273 привязываются: `J22 prepare`, `J22 init sequence done, err=0`, DCS power mode `0x9c`; `mediatek-drm` создаёт `fb0` (`mediatekdrmfb`, 1080x2340, stride 4352), `card1-DSI-1` в состоянии `connected`/`enabled`. v14 привёл non-DSC VDO timing MT6853 к GPL; v15 и v16 читали регистры LM36273 по I2C и проверили `0x0c=0x26`; v17 (ядро `#8`) использовал режим relay для DSC0, экран остался серым и появился `commit wait timed out`. v18 (прошит, ядро `#9`) пропускает DSC0 и соединяет DITHER0 напрямую с DSI0 (в обход SPR0): MMSYS `f10=1 f20=1 f2c=0 f30=1`, `DSC_CON=0x10` (только BYPASS), `DSI_INTSTA=0x80000790` без `BUFFER_UNDERRUN` и `INP_UNFINISH`, `FRAME_DONE` срабатывает снова после сброса, `commit wait timed out` нет. При белой заливке `fb0` и яркости 2047 капитан видит **терминал/консоль на белом фоне** на физическом экране |
 | Сенсор (v20) | Драйвер FocalTech FT8720M по SPI (патч `0007`, добавлен в сборку в v19) привязывается и создаёт `fts_ts` в `/dev/input/event3`; в v19 ROM bootloader отвечает (`0x87 0x20`), но без прошивки chip id равен `0xef` и событий нет. В v20 initramfs содержит `lib/firmware/focaltech_ft8720m.fw` (180.224 B, копия `focaltech_ts_fw_xinli3th.bin`, вне репозитория): `fw loaded: 180224 bytes`, pram 63996, dram 4904, ECC OK, `firmware started, chip id 87`, `fw task done`; при касании и свайпе события приходят через `/dev/input/event3` (`EV_ABS` 0x2f slot, 0x35 X, 0x36 Y, 0x39 tracking id, 0x30 touch major; `EV_KEY` 0x14a BTN_TOUCH). Захваты в `capturas/v20-tactil/` |
-| rootfs, GPU, Wi-Fi, USB-сеть, shell Cheip... | ожидается |
+| Cheip OS | **загружается только до экрана приветствия** (2027-01-02, фото пока нет); сенсор и остальные драйверы в Cheip OS ещё не работают, сейчас я занимаюсь сенсором и драйверами. Проверенная версия и шаги установки ещё не записаны |
+| GPU, Wi-Fi, USB-сеть, аудио, датчики... | ожидается |
 
 Журнал, по одной строке на попытку, - [experimentos.md](experimentos.md). Коротко:
 

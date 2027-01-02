@@ -10,13 +10,17 @@ panel answers DCS and `mediatek-drm` creates `fb0` (boot v13, 2026-12-31).
 On v18 (flashed, kernel `#9`) MT6853 skips DSC0 and links DITHER0 directly to
 DSI0 for non-DSC panels: `FRAME_DONE` latches again, there is no `commit wait
 timed out`, and the captain sees the terminal/console with a white background
-on the physical screen. On v20 (2027-01-02) the FocalTech FT8720M touch driver (patch `0007`) loads `focaltech_ft8720m.fw` from the initramfs, starts the firmware (chip id 0x87) and touch events arrive on `/dev/input/event3`. Wi-Fi, USB network and Cheip OS itself are still pending.
+on the physical screen. On v20 (2027-01-02) the FocalTech FT8720M touch driver (patch `0007`) loads `focaltech_ft8720m.fw` from the initramfs, starts the firmware (chip id 0x87) and touch events arrive on `/dev/input/event3`. Cheip OS now boots on the phone to the welcome screen only; touch and the rest of the drivers do not work in Cheip OS yet. Wi-Fi and the USB network are still pending.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - My fork: https://github.com/vicentolabs/cheip-os
+- Open pull request (cannong, draft): https://github.com/cheipstudio-cmyk/cheip-os/pull/634
 - Sibling port (realme Pad RMP2103, same way of working): https://github.com/vicentolabs/realme-rmp2103-port
 - Folder for the pull request: `devices/xiaomi-cannong/`
 - Maintainer: vicentolabs
+
+Every time I publish progress in the pull request, I also update
+`devices/xiaomi-cannong/` in this repository.
 
 ## The phone
 
@@ -50,7 +54,8 @@ evidence is in [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 | Mainline boot (v8) | **boots the mainline kernel** `7.3.0-g8011896ca913-dirty` up to the `pecm30 # ` shell of the initramfs; console over the USB serial gadget (CDC ACM, COM13), `ramoops`/pstore registered through bootargs |
 | Display (v18) | The J22 panel and LM36273 backlight drivers bind: `J22 prepare`, `J22 init sequence done, err=0`, DCS power mode `0x9c`; `mediatek-drm` creates `fb0` (`mediatekdrmfb`, 1080x2340, stride 4352) and `card1-DSI-1` is `connected`/`enabled`. v14 matched the MT6853 non-DSC VDO timing to the GPL; v15 and v16 read the LM36273 registers over I2C and tested `0x0c=0x26`; v17 (kernel `#8`) used DSC0 relay mode and stayed gray with `commit wait timed out`. v18 (flashed, kernel `#9`) skips DSC0 and links DITHER0 directly to DSI0 (bypassing SPR0): MMSYS `f10=1 f20=1 f2c=0 f30=1`, `DSC_CON=0x10` (BYPASS only), `DSI_INTSTA=0x80000790` without `BUFFER_UNDERRUN` or `INP_UNFINISH`, `FRAME_DONE` re-latches after clearing, and no `commit wait timed out`. With `fb0` filled white and brightness 2047, the captain sees **the terminal/console with a white background** on the physical screen |
 | Touch (v20) | The FocalTech FT8720M SPI driver (patch `0007`), added to the build in v19, binds and creates `fts_ts` on `/dev/input/event3`; in v19 the ROM bootloader answers (`0x87 0x20`) but without firmware the chip id is `0xef` and there are no events. v20 carries `lib/firmware/focaltech_ft8720m.fw` (180.224 B, copy of `focaltech_ts_fw_xinli3th.bin`, kept outside the repo) in the initramfs: `fw loaded: 180224 bytes`, pram 63996, dram 4904, ECC OK, `firmware started, chip id 87`, `fw task done`; touching and swiping produces events on `/dev/input/event3` (`EV_ABS` 0x2f slot, 0x35 X, 0x36 Y, 0x39 tracking id, 0x30 touch major; `EV_KEY` 0x14a BTN_TOUCH). Captures in `capturas/v20-tactil/` |
-| Rootfs, GPU, Wi-Fi, USB network, Cheip shell... | pending |
+| Cheip OS | **boots to the welcome screen only** (2027-01-02, no photo yet); touch and the rest of the drivers do not work in Cheip OS yet, and I am working on touch and the drivers now. The version tested and the install steps are still to be written down |
+| GPU, Wi-Fi, USB network, audio, sensors... | pending |
 
 The log with one row per attempt is [experimentos.md](experimentos.md). In short:
 
