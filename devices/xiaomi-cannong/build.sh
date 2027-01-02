@@ -4,10 +4,15 @@
 #   bash devices/xiaomi-cannong/build.sh [output dir, default out]
 #
 # Fetches the pinned mt6853-mainline/linux commit, checks its sha512, applies
-# the board patches (DTS, simpledrm, J22 panel, LM36273 backlight) and the
-# cannong config, builds the kernel, builds the
+# the board patches (DTS, simpledrm, J22 panel, LM36273 backlight, FT8720M
+# touchscreen) and the cannong config, builds the kernel, builds the
 # initramfs from the pinned mt6853-mainline/initramfs commit, and packs
 # boot-mainline.img with tools/construir-boot.sh.
+#
+# The FT8720M has no flash and its firmware is not distributed here. Set
+# FIRMWARE_DIR to a host directory that contains focaltech_ft8720m.fw (the
+# driver requests it at runtime) to append it to the initramfs as
+# /usr/lib/firmware/focaltech_ft8720m.fw. The file stays outside the repo.
 #
 # Host needs: git, curl, tar, make, aarch64-linux-gnu-gcc, dtc, mkbootimg,
 # fdtput, cpio, gzip, sha512sum.  Nothing from a phone is required.
@@ -69,6 +74,21 @@ echo "== build initramfs"
 (cd "$IDIR" && CROSS_COMPILE=aarch64-linux-gnu- ./scripts/build.sh)
 INITRAMFS_CPIO="$IDIR/initramfs.cpio.gz"
 [ -s "$INITRAMFS_CPIO" ] || { echo "initramfs build produced no output" >&2; exit 1; }
+
+if [ -n "${FIRMWARE_DIR:-}" ]; then
+  FW="$FIRMWARE_DIR/focaltech_ft8720m.fw"
+  [ -s "$FW" ] || { echo "missing firmware: $FW" >&2; exit 1; }
+  echo "== initramfs firmware"
+  FWD="$WORK/fw-extra"; rm -rf "$FWD"; mkdir -p "$FWD/usr/lib/firmware"
+  cp "$FW" "$FWD/usr/lib/firmware/focaltech_ft8720m.fw"
+  (cd "$FWD" && printf 'usr/lib/firmware\nusr/lib/firmware/focaltech_ft8720m.fw\n' | \
+    cpio -o -H newc --quiet) > "$WORK/fw-extra.cpio"
+  gzip -dc "$INITRAMFS_CPIO" > "$WORK/initramfs-base.cpio"
+  cat "$WORK/initramfs-base.cpio" "$WORK/fw-extra.cpio" | gzip -9 > "$WORK/initramfs-fw.cpio.gz"
+  mv "$WORK/initramfs-fw.cpio.gz" "$INITRAMFS_CPIO"
+  rm -f "$WORK/initramfs-base.cpio" "$WORK/fw-extra.cpio"
+  echo "appended $FW as /usr/lib/firmware/focaltech_ft8720m.fw"
+fi
 
 echo "== kernel build"
 B="$WORK/build"

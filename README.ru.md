@@ -10,8 +10,7 @@ initramfs. Драйверы mainline для панели J22 и подсветк
 На v18 (прошит, ядро `#9`) MT6853 пропускает DSC0 и соединяет DITHER0 напрямую
 с DSI0 для панелей без DSC: `FRAME_DONE` снова срабатывает, `commit wait
 timed out` нет, и капитан видит терминал/консоль на белом фоне на физическом
-экране. На v20 (2027-01-02) сенсорный драйвер FocalTech FT8720M (патч `0007`) загружает `focaltech_ft8720m.fw` из initramfs, прошивка запускается (chip id 0x87), и события касания приходят через `/dev/input/event3`. Cheip OS теперь загружается на телефоне только до экрана приветствия; сенсор и остальные драйверы в Cheip OS ещё не работают. Wi-Fi и USB-сеть пока отсутствуют.
-
+экране. На v29 (2027-01-02) сенсорный драйвер FocalTech FT8720M (патч `0007`) загружает настоящую прошивку `focaltech_ft8720m.fw` (вне репозитория) в ОЗУ чипа, проходит обе проверки ECC и запускает приложение (chip id 0x87); касание экранной клавиатуры консоли работает на физическом экране. v30 сохраняет то же поведение и переводит диагностику драйвера на `dev_dbg`. Rootfs Cheip OS (H4) также загружается на телефоне из внутреннего `userdata` (`cheip-shell` 0.6.46, `postmarketos-ui-cheip`, `cheip-device-xiaomi-cannong` 0.1.0) только до экрана приветствия (`graphical.target`, `cheip-shell.service` активен) и доступен по SSH на `172.16.42.1`; касание работает на экранной клавиатуре консоли, но пока не в интерфейсе Cheip OS, и остальные драйверы в Cheip OS ещё не работают. GPU, Wi-Fi, аудио, датчики, зарядка, модем и USB-данные пока отсутствуют.
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - Мой форк: https://github.com/vicentolabs/cheip-os
 - Открытый pull request (cannong, черновик): https://github.com/cheipstudio-cmyk/cheip-os/pull/634
@@ -49,14 +48,13 @@ timed out` нет, и капитан видит терминал/консоль 
 |---|---|
 | Базовая линия Android: стоковая ROM, Magisk/root, ADB, сбор логов, стоковый дамп | **сделано и проверено** 2026-12-30 |
 | Сборка mainline | ядро `7.3.0` (`mt6853-mainline/linux`, коммит `43bc14ae`), конфиг, DTS, initramfs и образы `boot` собраны на хосте |
-| Тесты раздела `boot` | 20 образов собрано и проверено на телефоне (v1-v20); после каждой неудачной попытки я восстанавливал резервную копию стокового `boot` |
+| Тесты раздела `boot` | 30 образов собрано и проверено на телефоне (v1-v30); после каждой неудачной попытки я восстанавливал резервную копию стокового `boot` |
 | v7 (последняя попытка, остановленная в LK) | AVB, overlay dtbo, проверки `/scp` и памяти проходят, `mblock_sanity_check:PASS`; LK застревает в `reserved_memory_conflict_check` |
 | Запуск mainline (v8) | **ядро mainline загружается** `7.3.0-g8011896ca913-dirty` до shell `pecm30 # ` initramfs; консоль через USB serial gadget (CDC ACM, COM13), `ramoops`/pstore зарегистрирован через bootargs |
 | Дисплей (v18) | Драйверы панели J22 и подсветки LM36273 привязываются: `J22 prepare`, `J22 init sequence done, err=0`, DCS power mode `0x9c`; `mediatek-drm` создаёт `fb0` (`mediatekdrmfb`, 1080x2340, stride 4352), `card1-DSI-1` в состоянии `connected`/`enabled`. v14 привёл non-DSC VDO timing MT6853 к GPL; v15 и v16 читали регистры LM36273 по I2C и проверили `0x0c=0x26`; v17 (ядро `#8`) использовал режим relay для DSC0, экран остался серым и появился `commit wait timed out`. v18 (прошит, ядро `#9`) пропускает DSC0 и соединяет DITHER0 напрямую с DSI0 (в обход SPR0): MMSYS `f10=1 f20=1 f2c=0 f30=1`, `DSC_CON=0x10` (только BYPASS), `DSI_INTSTA=0x80000790` без `BUFFER_UNDERRUN` и `INP_UNFINISH`, `FRAME_DONE` срабатывает снова после сброса, `commit wait timed out` нет. При белой заливке `fb0` и яркости 2047 капитан видит **терминал/консоль на белом фоне** на физическом экране |
-| Сенсор (v20) | Драйвер FocalTech FT8720M по SPI (патч `0007`, добавлен в сборку в v19) привязывается и создаёт `fts_ts` в `/dev/input/event3`; в v19 ROM bootloader отвечает (`0x87 0x20`), но без прошивки chip id равен `0xef` и событий нет. В v20 initramfs содержит `lib/firmware/focaltech_ft8720m.fw` (180.224 B, копия `focaltech_ts_fw_xinli3th.bin`, вне репозитория): `fw loaded: 180224 bytes`, pram 63996, dram 4904, ECC OK, `firmware started, chip id 87`, `fw task done`; при касании и свайпе события приходят через `/dev/input/event3` (`EV_ABS` 0x2f slot, 0x35 X, 0x36 Y, 0x39 tracking id, 0x30 touch major; `EV_KEY` 0x14a BTN_TOUCH). Захваты в `capturas/v20-tactil/` |
-| Cheip OS | **загружается только до экрана приветствия** (2027-01-02, фото пока нет); сенсор и остальные драйверы в Cheip OS ещё не работают, сейчас я занимаюсь сенсором и драйверами. Проверенная версия и шаги установки ещё не записаны |
-| GPU, Wi-Fi, USB-сеть, аудио, датчики... | ожидается |
-
+| Сенсор (v29/v30) | Драйвер FocalTech FT8720M по SPI (патч `0007`) привязывается и создаёт `fts_ts` в `/dev/input/event3`. У чипа нет флеш-памяти, он стартует в режиме ROM: драйвер при каждой загрузке загружает `focaltech_ft8720m.fw` (180.224 B, копия `focaltech_ts_fw_xinli3th.bin`, вне репозитория) в PRAM/DRAM. v29: `fw loaded: 180224 bytes`, pram 63996, dram 4904, `ecc ok at 000000 len 63996: e656`, `ecc ok at 000000 len 4904: e785`, `firmware started, chip id 87`, `fw task done`; касание экранной клавиатуры работает на физическом экране. v30 сохраняет то же поведение: диагностика переведена на `dev_dbg`, probe больше не читает чип и прошивку, исправлен текст Kconfig. Захваты в `capturas/v29-serial/`, `capturas/v29-touch/` и `capturas/v30-serial/` |
+| Cheip OS (H4) | **загружается только до экрана приветствия** (2027-01-02, фото пока нет): `cheip-shell-0.6.46-r0`, `postmarketos-ui-cheip-0.6.46-r0` и `cheip-device-xiaomi-cannong-0.1.0-r0` установлены во внутренний `userdata`; загружается до `graphical.target`, `cheip-shell.service` активен, SSH доступен на `user@172.16.42.1`. Касание работает на экранной клавиатуре консоли, но пока не в Cheip OS, и остальные драйверы в Cheip OS ещё не работают. Захваты в `capturas/h4-rootfs/` и `capturas/h4-serial/` |
+| GPU, Wi-Fi, Bluetooth, аудио, датчики, зарядка, модем, USB-данные... | ожидается |
 Журнал, по одной строке на попытку, - [experimentos.md](experimentos.md). Коротко:
 
 - v1 и v2: первые образы, сырой FDT в поле `dtb` и без AVB footer; ADB не вернулся, а снятый pstore был только от стокового Android.
@@ -78,6 +76,16 @@ timed out` нет, и капитан видит терминал/консоль 
 - v18: новый патч `0006-drm-mediatek-mt6853-route-non-dsc-panels-directly-dither-to-dsi.patch`, заменяет relay-патч v17 (изменение в `mtk_ddp_comp.c` отменено). Для панели без DSC на MT6853 `mtk_crtc_bypass_dsc()` в `mtk_crtc.c` пропускает DSC0 в `hw_init`/`hw_fini` и соединяет DITHER0 напрямую с DSI0, а в `mt6853-mmsys.h` добавлены прямые маршруты (DITHER0 -> в обход SPR0 -> DSI0: `0xf20=BIT(0)`, `0xf2c=0`, `0xf10=BIT(0)`, `0xf30=1`); PECM30 с DSC и MT8195 не меняются. Прошит через fastboot (ядро `#9`): `DSC_CON=0x10`, `DSI_INTSTA=0x80000790`, `FRAME_DONE` срабатывает снова после сброса, `commit wait timed out` нет; при белой заливке `fb0` и яркости 2047 капитан видит **терминал/консоль на белом фоне** на физическом экране. Захват в `capturas/v18-serial/`, подробности в `experimentos.md`.
 - v19: новый патч `0007-input-focaltech-add-ft8720m-spi-driver.patch` (драйвер FocalTech FT8720M/FT8719 по SPI, читает `focaltech_ft8720m.fw`, pram 63996 B и dram 4904 B); `build.sh` применяет `0001`-`0007`, а DTS добавляет тайминги CS, `vdd-supply = <&mt6360_ldo2>` и LDO2 `VTP` 2.8 V always-on. Прошит через fastboot (ядро `#10`): драйвер привязывается и создаёт `fts_ts` в `/dev/input/event3`, ROM bootloader отвечает (`0x87 0x20`), но без прошивки chip id равен `0xef` и событий нет. Захват в `capturas/v19-tactil/`, подробности в `experimentos.md`.
 - v20: то же ядро `#10` и `Image-v19.gz`; initramfs v20 с `lib/firmware/focaltech_ft8720m.fw` (180.224 B, копия `focaltech_ts_fw_xinli3th.bin`, вне репозитория). Прошит через fastboot: прошивка загружается (`fw loaded: 180224 bytes`, pram 63996, dram 4904, ECC OK, `firmware started, chip id 87`, `fw task done`), и при касании и свайпе события приходят через `/dev/input/event3`. Захват в `capturas/v20-tactil/`, подробности в `reportes/2027-01-02-tactil.md`.
+- v21: ревизия сенсорного драйвера с трассировкой состояния SPI: запись в `0x55` возвращает состояние `03`, все чтения возвращают `0b`, boot id `00 00`, поэтому probe завершается ошибкой (`-ENODEV: FocalTech FT8720M not found`), а `spi4.0` остаётся без драйвера. Захват в `capturas/v21-serial/`.
+- v22: больше трассировки передач (скорость, tx, rx); те же пустые чтения и та же `-ENODEV`. Захват в `capturas/v22-serial/`.
+- v23: драйвер определяет чип через ROM bootloader (`boot id 87 20`), но регистры приложения по-прежнему читаются как `0xef`, и probe ждёт до `-ETIMEDOUT: touch firmware did not start` (probe -110). Захват в `capturas/v23-serial/`.
+- v24: probe больше не требует запуска прошивки: драйвер привязывается, создаёт `fts_ts` в `/dev/input/event3` с `firmware 0xef`, событий нет. Захват в `capturas/v24-serial/`.
+- v25: в драйвер добавлена загрузка прошивки в ОЗУ через ROM bootloader (PRAM/DRAM с ECC) с чтением `focaltech_ft8720m.fw`, а в конфиге появились `CONFIG_EXTRA_FIRMWARE="focaltech_ft8720m.fw"` и файл-образец; в захвате только debug shell postmarketOS с пустым pstore. Захват в `capturas/v25-pstore/`.
+- v26 / v26b: задача прошивки через 15 с не находит файл (`Direct firmware load for focaltech_ft8720m.fw failed with error -2`). Захват в `capturas/v26b-serial/`.
+- v27: образец прошивки (131.072 B) добавлен в initramfs: он загружается (`fw loaded: 131072 bytes`, pram 123464, dram 16022), но ECC не совпадает (`host ffa9 tp 16ea`), загрузка завершается ошибкой -5. Захват в `capturas/v27-serial/`.
+- v28: проверки ECC на меньших блоках образца почти везде дают `DIFF`; загрузка завершается ошибкой -5. Захват в `capturas/v28-serial/`.
+- v29: настоящая прошивка `focaltech_ft8720m.fw` (180.224 B, копия `focaltech_ts_fw_xinli3th.bin`, вне репозитория): `fw loaded: 180224 bytes`, pram 63996, dram 4904, ECC OK (`e656`, `e785`), `firmware started, chip id 87`, `fw task done`; касание экранной клавиатуры работает на физическом экране. Захваты в `capturas/v29-serial/` и `capturas/v29-touch/`.
+- v30: поведение как в v29; только диагностика драйвера переведена на `dev_dbg`, probe больше не читает чип и прошивку, исправлен текст Kconfig. Прошит через fastboot (ядро `#11`): `FocalTech FT8720M touchscreen ready`, `firmware started, chip id 87` на 16,1 с, `fts_ts` в `/dev/input/event3` и IRQ 28 `fts_ts`. Захват в `capturas/v30-serial/`.
 
 Образы `boot` здесь не распространяются. Снимки, образы и резервные копии
 хранятся локально и игнорируются git.
@@ -89,7 +97,7 @@ timed out` нет, и капитан видит терминал/консоль 
 - [docs/BUCLE.md](docs/BUCLE.md): цикл Android+Magisk -> сборка -> fastboot -> логи.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): карточка железа с доказательствами.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): матрица драйверов (стоковый 4.14 против mt6853-mainline).
-- [experimentos.md](experimentos.md): попытки v1-v20, причина отказа и доказательства каждой.
+- [experimentos.md](experimentos.md): попытки v1-v30, причина отказа и доказательства каждой.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): папка для pull request в cheip-os.
 - [reportes/](reportes/): записи о работе (начните с [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): шаблон документации cannong, включая то, чего не должно быть в этом открытом репозитории.
@@ -106,7 +114,7 @@ timed out` нет, и капитан видит терминал/консоль 
 ## Инструменты
 
 - Только чтение, проверено на телефоне: `bash tools/estado.sh`, `bash tools/leer-pstore.sh`, `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: собирает образ boot на хосте (таблица DT, stub-узлы dtbo, AVB footer из стокового `boot.img`). Использовался для v1-v20.
+- `bash tools/construir-boot.sh <salida.img>`: собирает образ boot на хосте (таблица DT, stub-узлы dtbo, AVB footer из стокового `boot.img`). Использовался для v1-v30.
 - `tools/captura-v14-serial.sh` и `tools/captura-lm36273-i2c.sh`: скрипты shell, вставленные через COM13 для захватов v14-v17 (белая заливка fb0, яркость, регистры DSI и LM36273).
 - `bash tools/probar-boot.sh <imagen.img> --si`: черновик, не запускался (пишет в `boot`: только капитан и с одобрения).
 - `bash devices/xiaomi-cannong/build.sh`: воспроизводит закреплённое ядро, initramfs и `boot-mainline.img` на хосте.

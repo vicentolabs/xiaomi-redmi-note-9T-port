@@ -6,8 +6,7 @@
 هذا هو دفتر عملي العام: ما أجرّبه، وما يجيب عليه الهاتف، وما لا يزال ناقصًا.
 نواة mainline أقلعت بالفعل على الهاتف حتى shell الخاص بـ initramfs. مشغّلا mainline
 للوحة J22 والإضاءة الخلفية LM36273 يرتبطان، واللوحة تجيب على DCS، و`mediatek-drm`
-ينشئ `fb0` (boot v13، 2026-12-31). في v18 (المُثبَّت، النواة `#9`) تتجاوز MT6853 كتلة DSC0 وتربط DITHER0 مباشرةً بـ DSI0 للوحات التي لا تستخدم DSC: `FRAME_DONE` يعود للظهور، ولا يوجد `commit wait timed out`، ويرى القبطان الطرفية/وحدة التحكم بخلفية بيضاء على الشاشة الفيزيائية. Cheip OS الآن يقلع على الهاتف فقط حتى شاشة الترحيب؛ اللمس وبقية المشغّلات لا تعمل في Cheip OS بعد. وWi-Fi وشبكة USB ما زالتا قيد الانتظار. في v20 (2027-01-02) يحمّل مشغّل اللمس FocalTech FT8720M (الرقعة `0007`) الملف `focaltech_ft8720m.fw` من initramfs، فيبدأ البرنامج الثابت (chip id 0x87) وتصل أحداث اللمس عبر `/dev/input/event3`.
-
+ينشئ `fb0` (boot v13، 2026-12-31). في v18 (المُثبَّت، النواة `#9`) تتجاوز MT6853 كتلة DSC0 وتربط DITHER0 مباشرةً بـ DSI0 للوحات التي لا تستخدم DSC: `FRAME_DONE` يعود للظهور، ولا يوجد `commit wait timed out`، ويرى القبطان الطرفية/وحدة التحكم بخلفية بيضاء على الشاشة الفيزيائية. في v29 (2027-01-02) يرفع مشغّل اللمس FocalTech FT8720M (الرقعة `0007`) البرنامج الثابت الحقيقي `focaltech_ft8720m.fw` (خارج المستودع) إلى ذاكرة الشريحة، فيجتاز فحصَي ECC ويشغّل التطبيق (chip id 0x87)؛ واللمس على لوحة مفاتيح الطرفية على الشاشة يستجيب على الشاشة الفيزيائية. يحافظ v30 على السلوك نفسه وينقل تشخيصات المشغّل إلى `dev_dbg`. كما يُقلع rootfs الخاص بـ Cheip OS (H4) على الهاتف من `userdata` الداخلي (`cheip-shell` 0.6.46، `postmarketos-ui-cheip`، `cheip-device-xiaomi-cannong` 0.1.0) ولا يقلع إلا حتى شاشة الترحيب (`graphical.target` مع `cheip-shell.service` نشط) ويستجيب عبر SSH على `172.16.42.1`؛ واللمس يعمل على لوحة المفاتيح على الشاشة في الطرفية لكن ليس بعد داخل واجهة Cheip OS، وبقية المشغّلات لا تعمل بعد في Cheip OS. وGPU وWi-Fi والصوت والمستشعرات والشحن والمودم وبيانات USB ما زالت قيد الانتظار.
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - نسختي (fork): https://github.com/vicentolabs/cheip-os
 - طلب الدمج المفتوح (cannong، مسودة): https://github.com/cheipstudio-cmyk/cheip-os/pull/634
@@ -45,14 +44,13 @@
 |---|---|
 | خط الأساس: ROM الرسمية، Magisk/root، ADB، التقاط السجلات، نسخة النظام الأصلي | **تم واختُبر** في 2026-12-30 |
 | بناء mainline | النواة `7.3.0` (`mt6853-mainline/linux` الإيداع `43bc14ae`)، الإعدادات، DTS، initramfs وصور `boot` مبنية على الحاسوب |
-| اختبارات قسم `boot` | بُنيت 20 صورة وجُرّبت على الهاتف (v1 إلى v20)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
+| اختبارات قسم `boot` | بُنيت 30 صورة وجُرّبت على الهاتف (v1 إلى v30)؛ بعد كل محاولة فاشلة استعدت نسخة `boot` الأصلية |
 | v7 (آخر محاولة توقفت في LK) | AVB وoverlay الخاص بـ dtbo وفحوص `/scp` والذاكرة تمر، و`mblock_sanity_check:PASS`؛ LK يعلق في `reserved_memory_conflict_check` |
 | إقلاع mainline (v8) | **نواة mainline تُقلع** `7.3.0-g8011896ca913-dirty` حتى shell `pecm30 # ` في initramfs؛ وحدة التحكم عبر USB serial gadget (CDC ACM، COM13)، و`ramoops`/pstore مُسجَّل عبر bootargs |
 | الشاشة (v18) | يرتبط مشغّلا لوحة J22 والإضاءة الخلفية LM36273: `J22 prepare` و`J22 init sequence done, err=0` وDCS power mode `0x9c`؛ وينشئ `mediatek-drm` الـ `fb0` (`mediatekdrmfb`، 1080x2340، stride 4352)، و`card1-DSI-1` في حالة `connected`/`enabled`. في v14 طابق توقيت VDO غير DSC في MT6853 نسخة GPL؛ وقرأ v15 وv16 سجلات LM36273 عبر I2C واختبرا `0x0c=0x26`؛ وv17 (النواة `#8`) استخدم وضع relay لـ DSC0 فبقي الرمادي مع `commit wait timed out`. وv18 (مُثبَّت، النواة `#9`) يتجاوز DSC0 ويربط DITHER0 مباشرةً بـ DSI0 (تجاوز SPR0): MMSYS `f10=1 f20=1 f2c=0 f30=1`، و`DSC_CON=0x10` (BYPASS فقط)، و`DSI_INTSTA=0x80000790` بدون `BUFFER_UNDERRUN` أو `INP_UNFINISH`، ويعود `FRAME_DONE` للظهور بعد مسحه، ولا يوجد `commit wait timed out`. مع تعبئة `fb0` بالأبيض والسطوع 2047 يرى القبطان **الطرفية/وحدة التحكم بخلفية بيضاء** على الشاشة الفيزيائية |
-| اللمس (v20) | مشغّل FocalTech FT8720M عبر SPI (الرقعة `0007`، أُضيف إلى البناء في v19) يرتبط وينشئ `fts_ts` في `/dev/input/event3`؛ في v19 يردّ ROM bootloader (`0x87 0x20`)، لكن بدون برنامج ثابت يكون chip id هو `0xef` ولا توجد أحداث. في v20 يحمل initramfs الملف `lib/firmware/focaltech_ft8720m.fw` (180.224 B، نسخة من `focaltech_ts_fw_xinli3th.bin`، خارج المستودع): `fw loaded: 180224 bytes`، pram 63996، dram 4904، ECC OK، `firmware started, chip id 87`، `fw task done`؛ وعند اللمس والتمرير تصل الأحداث عبر `/dev/input/event3` (`EV_ABS` 0x2f slot، 0x35 X، 0x36 Y، 0x39 tracking id، 0x30 touch major؛ `EV_KEY` 0x14a BTN_TOUCH). الالتقاطات في `capturas/v20-tactil/` |
-| Cheip OS | **يقلع فقط حتى شاشة الترحيب** (2027-01-02، لا توجد صورة بعد)؛ اللمس وبقية المشغّلات لا تعمل في Cheip OS بعد، وأنا أعمل الآن على اللمس والمشغّلات. النسخة المُجرَّبة وخطوات التثبيت لم تُكتب بعد |
-| GPU، Wi-Fi، شبكة USB، الصوت، المستشعرات... | قيد الانتظار |
-
+| اللمس (v29/v30) | مشغّل FocalTech FT8720M عبر SPI (الرقعة `0007`) يرتبط وينشئ `fts_ts` في `/dev/input/event3`. لا فلاش في الشريحة وهي تُقلع في وضع ROM: يرفع المشغّل `focaltech_ft8720m.fw` (180.224 B، نسخة من `focaltech_ts_fw_xinli3th.bin`، خارج المستودع) إلى PRAM/DRAM في كل إقلاع. v29: `fw loaded: 180224 bytes`، pram 63996، dram 4904، `ecc ok at 000000 len 63996: e656`، `ecc ok at 000000 len 4904: e785`، `firmware started, chip id 87`، `fw task done`؛ واللمس على لوحة المفاتيح على الشاشة يستجيب على الشاشة الفيزيائية. يحافظ v30 على السلوك نفسه: التشخيصات فقط انتقلت إلى `dev_dbg`، والـ probe لم يعد يقرأ الشريحة ولا البرنامج الثابت، وصُحّح نص Kconfig. الالتقاطات في `capturas/v29-serial/` و`capturas/v29-touch/` و`capturas/v30-serial/` |
+| Cheip OS (H4) | **يقلع فقط حتى شاشة الترحيب** (2027-01-02، لا توجد صورة بعد): `cheip-shell-0.6.46-r0` و`postmarketos-ui-cheip-0.6.46-r0` و`cheip-device-xiaomi-cannong-0.1.0-r0` مثبّتة على `userdata` الداخلي؛ يُقلع حتى `graphical.target` مع `cheip-shell.service` نشط، وSSH على `user@172.16.42.1`. اللمس يعمل على لوحة المفاتيح على الشاشة في الطرفية لكن ليس بعد داخل Cheip OS، وبقية المشغّلات لا تعمل بعد في Cheip OS. الالتقاطات في `capturas/h4-rootfs/` و`capturas/h4-serial/` |
+| GPU، Wi-Fi، Bluetooth، الصوت، المستشعرات، الشحن، المودم، بيانات USB... | قيد الانتظار |
 السجل الذي يحتوي صفًا لكل محاولة هو [experimentos.md](experimentos.md). باختصار:
 
 - v1 وv2: أولى الصور، بـ FDT خام في حقل `dtb` وبدون AVB footer؛ لم يعد ADB، وما التُقط من pstore كان من Android الأصلي فقط.
@@ -74,6 +72,16 @@
 - v18: رقعة جديدة `0006-drm-mediatek-mt6853-route-non-dsc-panels-directly-dither-to-dsi.patch` تحل محل رقعة relay في v17 (أُلغي تغيير `mtk_ddp_comp.c`). للوحة بلا DSC على MT6853، تتجاوز `mtk_crtc_bypass_dsc()` في `mtk_crtc.c` الكتلة DSC0 في `hw_init`/`hw_fini` وتربط DITHER0 مباشرةً بـ DSI0، مع مسارات مباشرة في `mt6853-mmsys.h` (DITHER0 -> تجاوز SPR0 -> DSI0: `0xf20=BIT(0)`، `0xf2c=0`، `0xf10=BIT(0)`، `0xf30=1`)؛ وPECM30 مع DSC وMT8195 لا يتغيران. مُثبَّت عبر fastboot (النواة `#9`): `DSC_CON=0x10`، `DSI_INTSTA=0x80000790`، و`FRAME_DONE` يعود للظهور بعد مسحه، ولا يوجد `commit wait timed out`؛ مع تعبئة `fb0` بالأبيض والسطوع 2047 يرى القبطان **الطرفية/وحدة التحكم بخلفية بيضاء** على الشاشة الفيزيائية. الالتقاط في `capturas/v18-serial/`، والتفاصيل في `experimentos.md`.
 - v19: رقعة جديدة `0007-input-focaltech-add-ft8720m-spi-driver.patch` (مشغّل FocalTech FT8720M/FT8719 عبر SPI، يقرأ `focaltech_ft8720m.fw`، pram 63996 B وdram 4904 B)؛ `build.sh` يطبّق `0001` إلى `0007` ويضيف DTS توقيتات CS و`vdd-supply = <&mt6360_ldo2>` وLDO2 `VTP` 2.8 V always-on. مُثبَّت عبر fastboot (النواة `#10`): المشغّل يرتبط وينشئ `fts_ts` في `/dev/input/event3`، ويردّ ROM bootloader (`0x87 0x20`)، لكن بدون برنامج ثابت يكون chip id هو `0xef` ولا توجد أحداث. الالتقاط في `capturas/v19-tactil/`، والتفاصيل في `experimentos.md`.
 - v20: نفس النواة `#10` و`Image-v19.gz`؛ initramfs v20 مع `lib/firmware/focaltech_ft8720m.fw` (180.224 B، نسخة من `focaltech_ts_fw_xinli3th.bin`، خارج المستودع). مُثبَّت عبر fastboot: يُحمَّل البرنامج الثابت (`fw loaded: 180224 bytes`، pram 63996، dram 4904، ECC OK، `firmware started, chip id 87`، `fw task done`) وعند اللمس والتمرير تصل الأحداث عبر `/dev/input/event3`. الالتقاط في `capturas/v20-tactil/`، والتفاصيل في `reportes/2027-01-02-tactil.md`.
+- v21: نسخة من مشغّل اللمس مع تتبّع حالة SPI: الكتابة إلى `0x55` تُعيد الحالة `03` وكل القراءات تُعيد `0b`، وboot id `00 00`، لذلك يفشل probe (`-ENODEV: FocalTech FT8720M not found`) ويبقى `spi4.0` بلا مشغّل. الالتقاط في `capturas/v21-serial/`.
+- v22: تتبّع إضافي للنقل (السرعة، tx، rx)؛ القراءات الفارغة نفسها و`-ENODEV` نفسه. الالتقاط في `capturas/v22-serial/`.
+- v23: يتعرّف المشغّل على الشريحة عبر ROM bootloader (`boot id 87 20`)، لكن سجلات التطبيق لا تزال `0xef` فينتظر probe حتى `-ETIMEDOUT: touch firmware did not start` (probe -110). الالتقاط في `capturas/v23-serial/`.
+- v24: لم يعد probe يشترط إقلاع البرنامج الثابت: يرتبط المشغّل وينشئ `fts_ts` في `/dev/input/event3` مع `firmware 0xef`، دون أحداث. الالتقاط في `capturas/v24-serial/`.
+- v25: أضاف المشغّل رفع البرنامج الثابت إلى RAM عبر ROM bootloader (PRAM/DRAM مع ECC) بقراءة `focaltech_ft8720m.fw`، والإعداد يحمل `CONFIG_EXTRA_FIRMWARE="focaltech_ft8720m.fw"` مع ملف تجريبي؛ الالتقاط يُظهر فقط shell التصحيح في postmarketOS مع pstore فارغ. الالتقاط في `capturas/v25-pstore/`.
+- v26 / v26b: مهمة البرنامج الثابت عند 15 ث لا تجد الملف (`Direct firmware load for focaltech_ft8720m.fw failed with error -2`). الالتقاط في `capturas/v26b-serial/`.
+- v27: ملف تجريبي للبرنامج الثابت (131.072 B) أُضيف إلى initramfs: يُرفع (`fw loaded: 131072 bytes`، pram 123464، dram 16022) لكن ECC لا يتطابق (`host ffa9 tp 16ea`) ويفشل الرفع بـ -5. الالتقاط في `capturas/v27-serial/`.
+- v28: فحوص ECC على كتل أصغر من الملف التجريبي تعطي `DIFF` في معظمها؛ يفشل الرفع بـ -5. الالتقاط في `capturas/v28-serial/`.
+- v29: البرنامج الثابت الحقيقي `focaltech_ft8720m.fw` (180.224 B، نسخة من `focaltech_ts_fw_xinli3th.bin`، خارج المستودع): `fw loaded: 180224 bytes`، pram 63996، dram 4904، ECC OK (`e656`، `e785`)، `firmware started, chip id 87`، `fw task done`؛ واللمس على لوحة المفاتيح على الشاشة يستجيب على الشاشة الفيزيائية. الالتقاطات في `capturas/v29-serial/` و`capturas/v29-touch/`.
+- v30: السلوك نفسه كـ v29؛ فقط تشخيصات المشغّل انتقلت إلى `dev_dbg`، وprobe لم يعد يقرأ الشريحة ولا البرنامج الثابت، وصُحّح نص Kconfig. مُثبَّت عبر fastboot (النواة `#11`): `FocalTech FT8720M touchscreen ready`، `firmware started, chip id 87` عند 16.1 ث، `fts_ts` في `/dev/input/event3` وIRQ 28 `fts_ts`. الالتقاط في `capturas/v30-serial/`.
 
 لا تُنشر هنا أي صورة `boot`. اللقطات والصور والنسخ الاحتياطية محلية ويتجاهلها git.
 
@@ -84,7 +92,7 @@
 - [docs/BUCLE.md](docs/BUCLE.md): الحلقة Android+Magisk -> build -> fastboot -> logs.
 - [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md): بطاقة العتاد مع الأدلة.
 - [docs/DRIVERS-cannong.md](docs/DRIVERS-cannong.md): مصفوفة المشغلات (الأصلي 4.14 مقابل mt6853-mainline).
-- [experimentos.md](experimentos.md): المحاولات v1 إلى v20، وسبب الفشل وأدلة كل منها.
+- [experimentos.md](experimentos.md): المحاولات v1 إلى v30، وسبب الفشل وأدلة كل منها.
 - [devices/xiaomi-cannong/](devices/xiaomi-cannong/): المجلد المخصص لطلب الدمج في cheip-os.
 - [reportes/](reportes/): سجلات الجلسات (ابدأ بـ [2026-12-30-kernel.md](reportes/2026-12-30-kernel.md)).
 - [docs/PROMPT-DOCUMENTACION.md](docs/PROMPT-DOCUMENTACION.md): قالب التوثيق الخاص بـ cannong، بما فيه ما يجب ألا يظهر في هذا المستودع العام.
@@ -101,7 +109,7 @@
 ## الأدوات
 
 - للقراءة فقط، مجربة على الهاتف: `bash tools/estado.sh`، `bash tools/leer-pstore.sh`، `bash tools/capturar-logs.sh`.
-- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v20.
+- `bash tools/construir-boot.sh <salida.img>`: يبني صورة boot على الحاسوب (جدول DT، عقد stub لـ dtbo، AVB footer من `boot.img` الأصلي). استُخدم من v1 إلى v30.
 - `tools/captura-v14-serial.sh` و`tools/captura-lm36273-i2c.sh`: سكربتات shell تُلصق عبر COM13 لالتقاطات v14 إلى v17 (تعبئة fb0 بالأبيض، السطوع، وسجلات DSI وLM36273).
 - `bash tools/probar-boot.sh <imagen.img> --si`: مسودة، لم يُنفذ (يكتب في `boot`: فقط القبطان وبعد الموافقة).
 - `bash devices/xiaomi-cannong/build.sh`: يعيد بناء النواة المثبتة وinitramfs و`boot-mainline.img` على الحاسوب.
